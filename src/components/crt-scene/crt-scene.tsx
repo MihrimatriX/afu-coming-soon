@@ -1,10 +1,24 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FC, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FC,
+  type ReactNode,
+} from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, Environment, Lightformer } from "@react-three/drei";
-import { Bloom, EffectComposer, Noise, ToneMapping, Vignette } from "@react-three/postprocessing";
+import {
+  Bloom,
+  EffectComposer,
+  Noise,
+  ToneMapping,
+  Vignette,
+} from "@react-three/postprocessing";
 import { BlendFunction, ToneMappingMode } from "postprocessing";
 import { RectAreaLightUniformsLib } from "three/addons/lights/RectAreaLightUniformsLib.js";
 import { bootProgress } from "@/components/boot-progress";
@@ -13,13 +27,39 @@ import { useFluorescentHum } from "@/hooks/use-fluorescent-hum";
 import type { ScreenLink, ScreenText } from "./crt-screen";
 import { TouchHand } from "./hand";
 import { Monitor } from "./monitor";
-import { Book, Books, Cable, Cactus, Cassette, Floppy, Keyboard, MouseAndPad, Mug, Notepad, Pencil, Pushable, Rubik, Shelf, Strip } from "./props";
+import {
+  Book,
+  Books,
+  Cable,
+  Cactus,
+  Cassette,
+  Floppy,
+  Keyboard,
+  MouseAndPad,
+  Mug,
+  Notepad,
+  Pencil,
+  Pushable,
+  Rubik,
+  Shelf,
+  Strip,
+} from "./props";
 import * as tex from "./textures";
 import { crt, shock, SHOCK_TIME } from "./touch";
 import { Calendar, Desk, Fluorescent, Outlet, Wall, WALL_Z } from "./room";
-import styles from "./crt-scene.module.css";
 
 RectAreaLightUniformsLib.init();
+
+// Kütüphane içinden gelen, projeden düzeltilemeyen iki zararsız uyarı susturulur:
+// Clock: R3F, createStore içinde new THREE.Clock() çağırıyor (9.8.2'de hâlâ öyle).
+// X4122: Windows'ta D3D derleyicisi, three'ün PMREM shader'ındaki 256 örnekli döngüyü açarken yuvarlama bildiriyor.
+// ponytail: mesaj metnine bağlı; R3F Timer'a geçince Clock kısmı silinmeli.
+const THREE_NOISE = /Clock: This module has been deprecated|warning X4122/;
+THREE.setConsoleFunction((type, message, ...params) => {
+  if (type === "warn" && THREE_NOISE.test(message + String(params[0]))) return;
+  console[type](message, ...params);
+});
+
 // bu paket indi ve çalıştı: yükleme ekranına haber ver
 bootProgress.set({ kernel: true });
 
@@ -54,7 +94,8 @@ const TEXTURES = [
   () => tex.getFloppy("blue"),
   () => tex.getFloppy("black"),
 ];
-const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+const nextFrame = () =>
+  new Promise<void>((r) => requestAnimationFrame(() => r()));
 
 const LOOK = new THREE.Vector3(0, 0.27, -0.05);
 
@@ -72,7 +113,11 @@ const Rig: FC = () => {
   useFrame(() => {
     const a = shock.t > 0 ? 0.005 * (shock.t / SHOCK_TIME) : 0;
     if (!a && camera.position.equals(base)) return;
-    camera.position.set(base.x + (Math.random() - 0.5) * a, base.y + (Math.random() - 0.5) * a, base.z);
+    camera.position.set(
+      base.x + (Math.random() - 0.5) * a,
+      base.y + (Math.random() - 0.5) * a,
+      base.z,
+    );
     camera.lookAt(LOOK);
   });
   return null;
@@ -86,7 +131,10 @@ const Warmup: FC<{ onDone: () => void }> = ({ onDone }) => {
     let alive = true;
     const report = () => {
       const progs = gl.info.programs ?? [];
-      const ready = progs.filter((p) => (p as unknown as { isReady?: () => boolean }).isReady?.() ?? true).length;
+      const ready = progs.filter(
+        (p) =>
+          (p as unknown as { isReady?: () => boolean }).isReady?.() ?? true,
+      ).length;
       bootProgress.set({ shaders: [ready, Math.max(1, progs.length)] });
     };
     const timer = setInterval(report, 100);
@@ -143,10 +191,21 @@ const Shadowed: FC<{ children: ReactNode }> = ({ children }) => {
 const ScreenGlow: FC = () => {
   const light = useRef<THREE.RectAreaLight>(null);
   useFrame((state) => {
-    if (light.current) // ekran kapalıyken ışığı da söner
-    light.current.intensity = (0.8 + Math.sin(state.clock.elapsedTime * 47) * 0.04) * crt.boot;
+    if (light.current)
+      // ekran kapalıyken ışığı da söner
+      light.current.intensity =
+        (0.8 + Math.sin(state.clock.elapsedTime * 47) * 0.04) * crt.boot;
   });
-  return <rectAreaLight ref={light} position={[0, 0.371, -0.035]} width={0.54} height={0.41} color="#4ade80" intensity={0.8} />;
+  return (
+    <rectAreaLight
+      ref={light}
+      position={[0, 0.371, -0.035]}
+      width={0.54}
+      height={0.41}
+      color="#4ade80"
+      intensity={0.8}
+    />
+  );
 };
 
 // postprocessing, gl.autoClear'ı kapatır. ContactShadows kendi tamponunu temizlemeden çizdiği için
@@ -188,7 +247,11 @@ const OUTLET_CABLE: [number, number, number][] = [
   [0.62, 0.2, -0.688],
 ];
 
-const Scene: FC<{ links: ScreenLink[]; text: ScreenText; onCompiled: () => void }> = ({ links, text, onCompiled }) => {
+const Scene: FC<{
+  links: ScreenLink[];
+  text: ScreenText;
+  onCompiled: () => void;
+}> = ({ links, text, onCompiled }) => {
   return (
     <>
       <color attach="background" args={["#050505"]} />
@@ -200,9 +263,30 @@ const Scene: FC<{ links: ScreenLink[]; text: ScreenText; onCompiled: () => void 
       {/* yansımalar: gerçek HDR yerine kod ile kurulan ışık levhaları (floresan + hafif dolgu) */}
       <Environment resolution={256} frames={1}>
         <color attach="background" args={["#040504"]} />
-        <Lightformer form="rect" intensity={9} color="#eaffef" position={[0, 1.4, -0.5]} rotation-x={Math.PI / 2} scale={[2.4, 0.16, 1]} />
-        <Lightformer form="rect" intensity={3.2} color="#eaffef" position={[0.3, 1.25, 1.7]} rotation-x={Math.PI / 2} scale={[1.5, 0.22, 1]} />
-        <Lightformer form="rect" intensity={0.5} color="#9fc4a8" position={[-2, 0.6, 1]} rotation-y={Math.PI / 2} scale={[2, 1, 1]} />
+        <Lightformer
+          form="rect"
+          intensity={9}
+          color="#eaffef"
+          position={[0, 1.4, -0.5]}
+          rotation-x={Math.PI / 2}
+          scale={[2.4, 0.16, 1]}
+        />
+        <Lightformer
+          form="rect"
+          intensity={3.2}
+          color="#eaffef"
+          position={[0.3, 1.25, 1.7]}
+          rotation-x={Math.PI / 2}
+          scale={[1.5, 0.22, 1]}
+        />
+        <Lightformer
+          form="rect"
+          intensity={0.5}
+          color="#9fc4a8"
+          position={[-2, 0.6, 1]}
+          rotation-y={Math.PI / 2}
+          scale={[2, 1, 1]}
+        />
       </Environment>
 
       <Wall />
@@ -220,8 +304,20 @@ const Scene: FC<{ links: ScreenLink[]; text: ScreenText; onCompiled: () => void 
         <Books position={[-0.48, 0, -0.33]} />
         <Shelf position={[-0.76, 0, -0.49]} />
         {/* sağ arka: iki kitap, üstünde kaktüs */}
-        <Book position={[0.48, 0.016, -0.3]} rotY={-0.08} size={[0.21, 0.032, 0.15]} cover="#1f3a5a" spine="ELECTRONICS" />
-        <Book position={[0.475, 0.045, -0.303]} rotY={0.06} size={[0.19, 0.026, 0.135]} cover="#7a2e3a" spine="NETWORKS" />
+        <Book
+          position={[0.48, 0.016, -0.3]}
+          rotY={-0.08}
+          size={[0.21, 0.032, 0.15]}
+          cover="#1f3a5a"
+          spine="ELECTRONICS"
+        />
+        <Book
+          position={[0.475, 0.045, -0.303]}
+          rotY={0.06}
+          size={[0.19, 0.026, 0.135]}
+          cover="#7a2e3a"
+          spine="NETWORKS"
+        />
         <Cactus position={[0.47, 0.058, -0.31]} />
         <Pushable x={0.47} z={0.03} rot={0.5} r={0.04} h={0.056} mass={0.5}>
           <Rubik />
@@ -235,7 +331,16 @@ const Scene: FC<{ links: ScreenLink[]; text: ScreenText; onCompiled: () => void 
         <Pushable x={0.39} z={-0.12} rot={-0.3} r={0.05} h={0.007} mass={0.4}>
           <Floppy kind="blue" />
         </Pushable>
-        <Pushable x={0.395} z={-0.12} y={0.0033} rot={0.25} r={0.05} h={0.007} mass={0.4} layer={1}>
+        <Pushable
+          x={0.395}
+          z={-0.12}
+          y={0.0033}
+          rot={0.25}
+          r={0.05}
+          h={0.007}
+          mass={0.4}
+          layer={1}
+        >
           <Floppy kind="black" />
         </Pushable>
         <Pushable x={0.32} z={-0.005} rot={0.3} r={0.055} h={0.009} mass={0.5}>
@@ -250,10 +355,24 @@ const Scene: FC<{ links: ScreenLink[]; text: ScreenText; onCompiled: () => void 
       </Shadowed>
 
       {/* eşyaların altındaki yumuşak temas gölgesi (ışık haritası gölgesine ek) */}
-      <ContactShadows position={[0, 0.0006, -0.1]} opacity={0.55} scale={[1.6, 1.1]} blur={2.4} far={0.3} resolution={1024} color="#000000" />
+      <ContactShadows
+        position={[0, 0.0006, -0.1]}
+        opacity={0.55}
+        scale={[1.6, 1.1]}
+        blur={2.4}
+        far={0.3}
+        resolution={1024}
+        color="#000000"
+      />
 
       <EffectComposer multisampling={4}>
-        <Bloom mipmapBlur intensity={0.4} luminanceThreshold={0.95} luminanceSmoothing={0.2} radius={0.6} />
+        <Bloom
+          mipmapBlur
+          intensity={0.4}
+          luminanceThreshold={0.95}
+          luminanceSmoothing={0.2}
+          radius={0.6}
+        />
         <Noise opacity={0.03} blendFunction={BlendFunction.SOFT_LIGHT} />
         <Vignette offset={0.3} darkness={0.7} />
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
@@ -265,7 +384,10 @@ const Scene: FC<{ links: ScreenLink[]; text: ScreenText; onCompiled: () => void 
   );
 };
 
-export const CrtScene: FC<{ links: ScreenLink[]; text: ScreenText }> = ({ links, text }) => {
+export const CrtScene: FC<{ links: ScreenLink[]; text: ScreenText }> = ({
+  links,
+  text,
+}) => {
   const hum = useFluorescentHum();
   const [texturesReady, setTexturesReady] = useState(false);
   const [live, setLive] = useState(false);
@@ -294,24 +416,67 @@ export const CrtScene: FC<{ links: ScreenLink[]; text: ScreenText }> = ({ links,
   }, []);
 
   return (
-    <div className={styles.stage}>
+    <div className="stage">
       {texturesReady && (
-      <Canvas
-        frameloop={live ? "always" : "never"}
-        // "soft" (PCFSoftShadowMap) bu three sürümünde kaldırıldı; ilk karede sessizce PCF'ye döner ve
-        // önceden derlenen bütün shader'ları geçersiz kılar. Baştan PCF veriyoruz.
-        shadows="percentage"
-        dpr={[1, 1.5]}
-        camera={{ fov: 36, near: 0.05, far: 20, position: [0, 0.42, 1.1] }}
-        gl={{ antialias: false, powerPreference: "high-performance" }}
-      >
-        <Scene links={links} text={text} onCompiled={onCompiled} />
-      </Canvas>
+        <Canvas
+          frameloop={live ? "always" : "never"}
+          // "soft" (PCFSoftShadowMap) bu three sürümünde kaldırıldı; ilk karede sessizce PCF'ye döner ve
+          // önceden derlenen bütün shader'ları geçersiz kılar. Baştan PCF veriyoruz.
+          shadows="percentage"
+          dpr={[1, 1.5]}
+          camera={{ fov: 36, near: 0.05, far: 20, position: [0, 0.42, 1.1] }}
+          gl={{ antialias: false, powerPreference: "high-performance" }}
+        >
+          <Scene links={links} text={text} onCompiled={onCompiled} />
+        </Canvas>
       )}
-      <button type="button" className={styles.sound} onClick={hum.toggle} aria-pressed={hum.on}>
+      <button
+        type="button"
+        className="sound"
+        onClick={hum.toggle}
+        aria-pressed={hum.on}
+      >
         <Icon name={hum.on ? "sound-on" : "sound-off"} />
         ORTAM SESİ: {hum.on ? "AÇIK" : "KAPALI"}
       </button>
+      <style jsx>{`
+        .stage {
+          position: fixed;
+          inset: 0;
+          z-index: 1;
+          background: #050505;
+        }
+
+        .sound {
+          position: absolute;
+          right: 1.25rem;
+          bottom: 1.25rem;
+          z-index: 5;
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          padding: 0.45rem 0.75rem;
+          border: 1px solid rgba(74, 222, 128, 0.35);
+          border-radius: 4px;
+          background: rgba(0, 0, 0, 0.45);
+          color: #86efac;
+          font:
+            700 0.7rem/1 "Courier New",
+            Consolas,
+            monospace;
+          letter-spacing: 0.12em;
+          transition:
+            border-color 0.2s,
+            box-shadow 0.2s;
+        }
+
+        .sound:hover,
+        .sound:focus-visible {
+          border-color: #4ade80;
+          box-shadow: 0 0 12px rgba(74, 222, 128, 0.35);
+          outline: none;
+        }
+      `}</style>
     </div>
   );
 };

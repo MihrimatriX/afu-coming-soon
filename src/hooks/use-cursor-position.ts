@@ -5,7 +5,8 @@ export const useCursorPosition = () => {
   const [pos, setPos] = useState({ x: 0, y: 0 });
 
   useEffect(() => {
-    const onMove = (e: MouseEvent) => requestAnimationFrame(() => setPos({ x: e.clientX, y: e.clientY }));
+    const onMove = (e: MouseEvent) =>
+      requestAnimationFrame(() => setPos({ x: e.clientX, y: e.clientY }));
     window.addEventListener("mousemove", onMove, { passive: true });
     return () => window.removeEventListener("mousemove", onMove);
   }, []);

@@ -13,12 +13,11 @@ import type { ScreenText } from "@/components/crt-scene/crt-screen";
 import { BootScreen } from "@/components/boot-screen";
 import { useScene3d } from "@/hooks/use-scene-3d";
 import type { SocialLinkData } from "@/constants/social-links";
-import styles from "./crt-page.module.css";
 
 // Three.js paketleri ağır: yalnızca masaüstünde ve WebGL varsa yüklenir
 const CrtScene = dynamic(
   () => import("@/components/crt-scene/crt-scene").then((m) => m.CrtScene),
-  { ssr: false }
+  { ssr: false },
 );
 
 type Props = {
@@ -57,9 +56,9 @@ export const CrtPage: FC<Props> = ({ text, links }) => {
       {scene3d === false && (
         <CrtMonitor>
           <ScreenEffects />
-          <main className={styles.main}>
-            <div className={styles.content}>
-              <div className={styles.titleSection}>
+          <main className="main">
+            <div className="content">
+              <div className="titleSection">
                 <Title>{text.title}</Title>
                 <SubtitleContainer subtitle={text.subtitle} variant="name" />
                 <SubtitleContainer subtitle={text.tagline} variant="terminal" />
@@ -70,6 +69,100 @@ export const CrtPage: FC<Props> = ({ text, links }) => {
           </main>
         </CrtMonitor>
       )}
+      <style jsx>{`
+        /* Açılışta tüpün tek çizgiden genişlemesi */
+        @keyframes turn-on {
+          0% {
+            transform: scale(1, 0.002);
+            filter: brightness(4);
+            opacity: 0;
+          }
+          35% {
+            transform: scale(1, 0.002);
+            filter: brightness(4);
+            opacity: 1;
+          }
+          70% {
+            transform: scale(1, 1);
+            filter: brightness(1.6);
+          }
+          100% {
+            transform: scale(1, 1);
+            filter: brightness(1);
+          }
+        }
+
+        @media (prefers-reduced-motion: no-preference) {
+          .main {
+            animation: turn-on 1.4s ease-out;
+          }
+        }
+
+        .main {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: safe center;
+          height: 100%;
+          width: 100%;
+          padding: 4cqw 5cqw;
+          position: relative;
+          z-index: 20;
+          overflow-x: hidden;
+          overflow-y: auto;
+        }
+
+        .content {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          width: 100%;
+          max-width: 100%;
+          text-align: center;
+          position: relative;
+          z-index: 20;
+          gap: 0.75rem;
+        }
+
+        /* Masaüstünde ekran, monitörle birlikte küçülür (yükseklik odaklı); içerik de aynı oranda ölçeklenir.
+           Tasarım ~700px genişlikteki ekran için ayarlı. Mobilde ekran tüm sayfa olduğu için ölçeklenmez. */
+        @media (min-width: 641px) {
+          @container (max-width: 700px) {
+            .content {
+              zoom: 0.92;
+            }
+          }
+
+          @container (max-width: 620px) {
+            .content {
+              zoom: 0.86;
+            }
+          }
+
+          @container (max-width: 560px) {
+            .content {
+              zoom: 0.78;
+            }
+          }
+
+          @container (max-width: 500px) {
+            .content {
+              zoom: 0.7;
+            }
+          }
+
+          @container (max-width: 440px) {
+            .content {
+              zoom: 0.63;
+            }
+          }
+        }
+
+        .titleSection {
+          margin-bottom: 0.5rem;
+        }
+      `}</style>
     </>
   );
 };

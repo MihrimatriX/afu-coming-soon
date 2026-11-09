@@ -17,11 +17,18 @@ export const crt = { boot: 0 };
 
 // Prize dokununca çarpılma. t: kalan süre; char: parmaktaki kararma (yavaşça geçer)
 export const SHOCK_TIME = 1.25;
-export const shock = { t: 0, char: 0, armed: true, at: new THREE.Vector3(), normal: new THREE.Vector3() };
+export const shock = {
+  t: 0,
+  char: 0,
+  armed: true,
+  at: new THREE.Vector3(),
+  normal: new THREE.Vector3(),
+};
 
 // Dokunulan nesnenin etiketi: kendisinde ya da bir üst grubunda userData.touch
 export const tagOf = (o: THREE.Object3D | null): string | undefined => {
-  for (let n = o; n; n = n.parent) if (n.userData.touch) return n.userData.touch as string;
+  for (let n = o; n; n = n.parent)
+    if (n.userData.touch) return n.userData.touch as string;
   return undefined;
 };
 
@@ -64,7 +71,14 @@ const BOUNDS: Box = { x0: -0.62, x1: 0.62, z0: -0.66, z1: 0.3 };
 const FINGER_R = 0.012;
 const { clamp } = THREE.MathUtils;
 
-type Finger = { on: boolean; x: number; z: number; y: number; vx: number; vz: number };
+type Finger = {
+  on: boolean;
+  x: number;
+  z: number;
+  y: number;
+  vx: number;
+  vz: number;
+};
 
 // Basit 2B fizik: parmak, eşyaları yayla iter ve hızını aktarır; sürtünme ile durur
 export const stepItems = (dt: number, f: Finger) => {

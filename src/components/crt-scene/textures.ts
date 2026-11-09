@@ -20,7 +20,10 @@ const rand = (seed: number) => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-const toTex = (c: HTMLCanvasElement, o: { color?: boolean; repeat?: [number, number] } = {}) => {
+const toTex = (
+  c: HTMLCanvasElement,
+  o: { color?: boolean; repeat?: [number, number] } = {},
+) => {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = o.color === false ? THREE.NoColorSpace : THREE.SRGBColorSpace;
   t.anisotropy = 16;
@@ -34,7 +37,14 @@ const toTex = (c: HTMLCanvasElement, o: { color?: boolean; repeat?: [number, num
 const HAND = '"Segoe Print", "Bradley Hand", "Comic Sans MS", cursive';
 const MONO = '"Courier New", Consolas, monospace';
 
-const roundRect = (x: C2, px: number, py: number, w: number, h: number, r: number) => {
+const roundRect = (
+  x: C2,
+  px: number,
+  py: number,
+  w: number,
+  h: number,
+  r: number,
+) => {
   x.beginPath();
   x.roundRect(px, py, w, h, r);
 };
@@ -71,11 +81,16 @@ export const woodMaps = () => {
         ctx.strokeStyle = style;
         ctx.lineWidth = th;
         ctx.beginPath();
-        pts.forEach(([px, py], k) => (k ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+        pts.forEach(([px, py], k) =>
+          k ? ctx.lineTo(px, py) : ctx.moveTo(px, py),
+        );
         ctx.stroke();
       };
       draw(x, dark ? `rgba(28,14,6,${a})` : `rgba(176,124,78,${a * 0.7})`);
-      draw(gx, dark ? `rgba(0,0,0,${a * 1.4})` : `rgba(255,255,255,${a * 0.5})`);
+      draw(
+        gx,
+        dark ? `rgba(0,0,0,${a * 1.4})` : `rgba(255,255,255,${a * 0.5})`,
+      );
     }
 
     // tahta birleşimi: koyu çizgi + altında ince ışık
@@ -245,7 +260,12 @@ export const notepadTop = () => {
 };
 
 /* ---------- Disket yüzü ---------- */
-export const floppyFace = (o: { body: [string, string]; stripe: string; title: string; sub: string }) => {
+export const floppyFace = (o: {
+  body: [string, string];
+  stripe: string;
+  title: string;
+  sub: string;
+}) => {
   const S = 512;
   const [c, x] = make(S, S);
   x.beginPath();
@@ -588,12 +608,13 @@ export const mugLabel = () => {
 
 /* ---------- Önbellekli erişim: aynı dokuyu birden çok parça paylaşır ---------- */
 const cache = new Map<string, unknown>();
-const once = <T,>(key: string, fn: () => T): T => {
+const once = <T>(key: string, fn: () => T): T => {
   if (!cache.has(key)) cache.set(key, fn());
   return cache.get(key) as T;
 };
 export const getGrain = () => once("grain", grainBump);
-export const getPlate = (text: string) => once(`plate:${text}`, () => plateTexture(text));
+export const getPlate = (text: string) =>
+  once(`plate:${text}`, () => plateTexture(text));
 export const getWall = () => once("wall", wallpaperMap);
 export const getCalendar = () => once("calendar", calendarTexture);
 export const getWood = () =>
@@ -624,12 +645,24 @@ export const getPuff = () => once("puff", puffTexture);
 export const getMugLabel = () => once("mugLabel", mugLabel);
 export const getCassette = () => once("cassette", cassetteFace);
 export const getStrip = () => once("strip", stripTop);
-export const getSpine = (title: string) => once(`spine:${title}`, () => spineText(title));
-export const getCover = (title: string) => once(`cover:${title}`, () => bookCover(title));
+export const getSpine = (title: string) =>
+  once(`spine:${title}`, () => spineText(title));
+export const getCover = (title: string) =>
+  once(`cover:${title}`, () => bookCover(title));
 const DISK = '3.5" DS,HD';
 export const getFloppy = (k: "blue" | "black") =>
   once(`floppy:${k}`, () =>
     k === "blue"
-      ? floppyFace({ body: ["#2f4f86", "#1a2f57"], stripe: "#c0392b", title: "AFU OS", sub: DISK })
-      : floppyFace({ body: ["#2b2b30", "#141417"], stripe: "#1f6f4a", title: "BACKUP", sub: DISK }),
+      ? floppyFace({
+          body: ["#2f4f86", "#1a2f57"],
+          stripe: "#c0392b",
+          title: "AFU OS",
+          sub: DISK,
+        })
+      : floppyFace({
+          body: ["#2b2b30", "#141417"],
+          stripe: "#1f6f4a",
+          title: "BACKUP",
+          sub: DISK,
+        }),
   );

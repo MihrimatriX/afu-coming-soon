@@ -12,7 +12,12 @@ const WARP = 0.07; // gölgelendiricideki bombe (barrel) katsayısıyla aynı ol
 
 export type ScreenLink = { label: string; url: string };
 // Ekrana yazılan metinler: başlık, altındaki satır, terminal kutusu ve alttaki durum satırı
-export type ScreenText = { title: string; subtitle: string; tagline: string; status: string };
+export type ScreenText = {
+  title: string;
+  subtitle: string;
+  tagline: string;
+  status: string;
+};
 
 const BUTTONS = [
   { x: 186, y: 436, w: 318, h: 76 },
@@ -36,7 +41,9 @@ const hitTest = (u: number, v: number) => {
   const [tu, tv] = warp(u, v);
   const px = tu * W;
   const py = (1 - tv) * H;
-  return BUTTONS.findIndex((b) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h);
+  return BUTTONS.findIndex(
+    (b) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h,
+  );
 };
 
 const openLink = (url: string) => {
@@ -45,7 +52,15 @@ const openLink = (url: string) => {
 };
 
 // lvl: düğme başına 0..1 yumuşak "üstünde" değeri; pressed: şu an parlayan (seçilen) düğme
-type Draw = { t: number; lvl: number[]; pressed: number; glitch: number; font: string; links: ScreenLink[]; text: ScreenText };
+type Draw = {
+  t: number;
+  lvl: number[];
+  pressed: number;
+  glitch: number;
+  font: string;
+  links: ScreenLink[];
+  text: ScreenText;
+};
 
 const draw = (x: CanvasRenderingContext2D, s: Draw) => {
   const bg = x.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, 700);
@@ -231,10 +246,13 @@ const FRAG = /* glsl */ `
     );
 
     // fosfor ışıması: çevredeki pikselleri karıştır
+    // texture2D döngü içinde örtük türev ister (D3D uyarısı X3595); türev döngü dışında alınır
+    vec2 dx = dFdx(uv);
+    vec2 dy = dFdy(uv);
     vec3 glow = vec3(0.0);
     for (int i = 0; i < 8; i++) {
       float a = float(i) * 0.7854;
-      glow += texture2D(uMap, uv + vec2(cos(a), sin(a)) * 0.006).rgb;
+      glow += textureGrad(uMap, uv + vec2(cos(a), sin(a)) * 0.006, dx, dy).rgb;
     }
     col += glow * 0.065;
     col = pow(max(col, vec3(0.0)), vec3(1.0 / uContrast));
@@ -266,7 +284,15 @@ type Props = {
   contrast: number;
 };
 
-export const CrtScreen: FC<Props> = ({ links, text, position, size, power, bright, contrast }) => {
+export const CrtScreen: FC<Props> = ({
+  links,
+  text,
+  position,
+  size,
+  power,
+  bright,
+  contrast,
+}) => {
   const [sw, sh] = size;
   const geo = useMemo(() => bulged(sw, sh, 0.012), [sw, sh]);
   const { ctx, tex, uniforms } = useMemo(() => {
@@ -313,13 +339,24 @@ export const CrtScreen: FC<Props> = ({ links, text, position, size, power, brigh
 
   useEffect(() => {
     // next/font'un ürettiği gerçek yazı tipi adı CSS değişkeninde durur
-    const fam = getComputedStyle(document.documentElement).getPropertyValue("--font-space-grotesk").trim();
+    const fam = getComputedStyle(document.documentElement)
+      .getPropertyValue("--font-space-grotesk")
+      .trim();
     if (fam) font.current = fam;
     document.fonts.load(`800 100px ${font.current}`).catch(() => undefined);
 
     const onKey = (e: KeyboardEvent) => {
       const i = Number(e.key) - 1;
-      if (on.current && i >= 0 && i < links.length && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) select(i);
+      if (
+        on.current &&
+        i >= 0 &&
+        i < links.length &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !e.repeat
+      )
+        select(i);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -333,7 +370,10 @@ export const CrtScreen: FC<Props> = ({ links, text, position, size, power, brigh
     const u = mat.current?.uniforms;
     if (u) {
       // açılış 1.6 sn sürer, kapanış çabuk: çizgiye çöküp söner
-      boot.current = Math.min(1, Math.max(0, boot.current + (power ? rawDt / 1.6 : -rawDt / 0.35)));
+      boot.current = Math.min(
+        1,
+        Math.max(0, boot.current + (power ? rawDt / 1.6 : -rawDt / 0.35)),
+      );
       crt.boot = boot.current;
       u.uTime.value = t;
       u.uBoot.value = boot.current;
@@ -348,7 +388,10 @@ export const CrtScreen: FC<Props> = ({ links, text, position, size, power, brigh
     }
     // düğmeler üstüne gelince ~0.1 sn'de dolar, ayrılınca söner
     const k = Math.min(1, rawDt * 14);
-    lvl.current.forEach((v, i) => void (lvl.current[i] = v + ((i === hover.current ? 1 : 0) - v) * k));
+    lvl.current.forEach(
+      (v, i) =>
+        void (lvl.current[i] = v + ((i === hover.current ? 1 : 0) - v) * k),
+    );
     // içerik ~24 kare/sn'de yeniden çizilir
     if (t - last.current < 1 / 24) return;
     last.current = t;
@@ -364,7 +407,8 @@ export const CrtScreen: FC<Props> = ({ links, text, position, size, power, brigh
     tex.needsUpdate = true;
   });
 
-  const pick = (e: { uv?: THREE.Vector2 }) => (e.uv ? hitTest(e.uv.x, e.uv.y) : -1);
+  const pick = (e: { uv?: THREE.Vector2 }) =>
+    e.uv ? hitTest(e.uv.x, e.uv.y) : -1;
 
   return (
     <group position={position}>
@@ -383,10 +427,21 @@ export const CrtScreen: FC<Props> = ({ links, text, position, size, power, brigh
           if (i >= 0) select(i);
         }}
       >
-        <shaderMaterial ref={mat} uniforms={uniforms} vertexShader={VERT} fragmentShader={FRAG} toneMapped={false} />
+        <shaderMaterial
+          ref={mat}
+          uniforms={uniforms}
+          vertexShader={VERT}
+          fragmentShader={FRAG}
+          toneMapped={false}
+        />
       </mesh>
       {/* Cam: yalnızca ortamın yansımasını üstüne ekler (ekle-karıştır) */}
-      <mesh geometry={geo} position-z={0.0012} raycast={() => null} userData={{ noShadow: true }}>
+      <mesh
+        geometry={geo}
+        position-z={0.0012}
+        raycast={() => null}
+        userData={{ noShadow: true }}
+      >
         <meshPhysicalMaterial
           color="#000000"
           roughness={0.04}

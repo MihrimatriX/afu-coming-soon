@@ -24,7 +24,7 @@ A modern and interactive "Coming Soon" page featuring retro CRT TV screen effect
 - **Framework**: Next.js 16
 - **UI Library**: React 19
 - **Language**: TypeScript 5
-- **Styling**: CSS Modules
+- **Styling**: styled-jsx
 - **3D**: three.js, React Three Fiber
 - **Build Tool**: Turbopack
 - **Containerization**: Docker & Docker Compose
@@ -88,7 +88,7 @@ afu-coming-soon/
 │   │   ├── not-found.tsx      # 404 page (same scene, "404" on screen)
 │   │   ├── layout.tsx         # Root layout
 │   │   └── globals.css        # Global styles
-│   ├── components/            # One file per component, its .module.css next to it
+│   ├── components/            # One file per component, styles inline with styled-jsx
 │   │   ├── crt-page.tsx       # Shared CRT scene page (3D on desktop, CSS on mobile)
 │   │   └── crt-scene/         # three.js scene (lazy-loaded)
 │   ├── hooks/

@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, type FC, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type FC,
+  type ReactNode,
+} from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { useFrame } from "@react-three/fiber";
@@ -26,9 +33,18 @@ import {
 type V3 = [number, number, number];
 
 /* ---------- Kablo: noktalardan geçen yumuşak tüp ---------- */
-export const Cable: FC<{ points: V3[]; radius?: number }> = ({ points, radius = 0.0018 }) => {
+export const Cable: FC<{ points: V3[]; radius?: number }> = ({
+  points,
+  radius = 0.0018,
+}) => {
   const geo = useMemo(
-    () => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), 90, radius, 8),
+    () =>
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))),
+        90,
+        radius,
+        8,
+      ),
     [points, radius],
   );
   return (
@@ -81,7 +97,8 @@ export const Keyboard: FC<{ position: V3 }> = ({ position }) => {
   const held = useRef(new Set<number>());
 
   useEffect(() => {
-    const index = (label: string) => keys.flatMap((k, i) => (k.label === label ? [i] : []));
+    const index = (label: string) =>
+      keys.flatMap((k, i) => (k.label === label ? [i] : []));
     const label = (e: KeyboardEvent) => KEY_NAMES[e.key] ?? e.key.toUpperCase();
     // Gerçek klavyenin sesi olayda çalar, karede değil: hızlı bir vuruşta tuş iki kare arasında
     // basılıp bırakılabilir, kare döngüsü onu hiç görmez.
@@ -110,7 +127,8 @@ export const Keyboard: FC<{ position: V3 }> = ({ position }) => {
     if (!m) return;
     let changed = false;
     keys.forEach((k, i) => {
-      const touched = touch.down && touch.visible && touch.keyIndex === i ? 1 : 0;
+      const touched =
+        touch.down && touch.visible && touch.keyIndex === i ? 1 : 0;
       // elle basış: parmak tuşa indiği ve kalktığı karede tık (tuş zaten basılı tutuluyorsa sessiz)
       if (touched !== (was.current[i] ?? 0)) {
         was.current[i] = touched;
@@ -119,7 +137,10 @@ export const Keyboard: FC<{ position: V3 }> = ({ position }) => {
       const target = held.current.has(i) || touched ? 1 : 0;
       const cur = press.current[i] ?? 0;
       if (cur === target) return;
-      const next = Math.abs(target - cur) < 0.02 ? target : cur + (target - cur) * Math.min(1, dt * 32);
+      const next =
+        Math.abs(target - cur) < 0.02
+          ? target
+          : cur + (target - cur) * Math.min(1, dt * 32);
       press.current[i] = next;
       dummy.position.set(k.x, 0.0148 - next * 0.0035, k.z - depth / 2);
       dummy.scale.set(k.w - 0.0024, 0.009, k.d - 0.0024);
@@ -134,20 +155,49 @@ export const Keyboard: FC<{ position: V3 }> = ({ position }) => {
   const bd = depth + 0.05;
   return (
     <group position={position} rotation={[0.09, 0, 0]}>
-      <RoundedBox args={[bw, 0.022, bd]} radius={0.006} smoothness={4} position={[0, 0, -0.008]}>
-        <meshPhysicalMaterial color="#d3cab1" roughness={0.5} clearcoat={0.2} bumpMap={grain} bumpScale={0.6} />
+      <RoundedBox
+        args={[bw, 0.022, bd]}
+        radius={0.006}
+        smoothness={4}
+        position={[0, 0, -0.008]}
+      >
+        <meshPhysicalMaterial
+          color="#d3cab1"
+          roughness={0.5}
+          clearcoat={0.2}
+          bumpMap={grain}
+          bumpScale={0.6}
+        />
       </RoundedBox>
       {/* tuşların oturduğu çukur tabla */}
       <mesh position={[0, 0.0111, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[KB_W + 0.006, depth + 0.006]} />
         <meshStandardMaterial color="#b3aa93" roughness={0.7} />
       </mesh>
-      <instancedMesh ref={ref} args={[geo, undefined, keys.length]} userData={{ touch: "keys" }}>
-        <meshPhysicalMaterial roughness={0.42} clearcoat={0.15} clearcoatRoughness={0.4} />
+      <instancedMesh
+        ref={ref}
+        args={[geo, undefined, keys.length]}
+        userData={{ touch: "keys" }}
+      >
+        <meshPhysicalMaterial
+          roughness={0.42}
+          clearcoat={0.15}
+          clearcoatRoughness={0.4}
+        />
       </instancedMesh>
-      <mesh position={[0, 0.0195, 0]} rotation={[-Math.PI / 2, 0, 0]} userData={{ noShadow: true }} raycast={() => null}>
+      <mesh
+        position={[0, 0.0195, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        userData={{ noShadow: true }}
+        raycast={() => null}
+      >
         <planeGeometry args={[KB_W, depth]} />
-        <meshStandardMaterial map={legends} transparent depthWrite={false} roughness={1} />
+        <meshStandardMaterial
+          map={legends}
+          transparent
+          depthWrite={false}
+          roughness={1}
+        />
       </mesh>
       {/* kauçuk ayaklar */}
       {[-1, 1].map((s) => (
@@ -179,20 +229,42 @@ export const MouseAndPad: FC<{ position: V3 }> = ({ position }) => {
     });
     const across = Array.from({ length: 24 }, (_, i) => {
       const x = -0.0215 + (i / 23) * 0.043;
-      return new THREE.Vector3(x, ellipsoidY(RX, RY, RZ, x, 0.002) + 0.0002, 0.002);
+      return new THREE.Vector3(
+        x,
+        ellipsoidY(RX, RY, RZ, x, 0.002) + 0.0002,
+        0.002,
+      );
     });
-    return [along, across].map((pts) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.0004, 6));
+    return [along, across].map(
+      (pts) =>
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.0004, 6),
+    );
   }, []);
 
   return (
     <group position={position}>
-      <RoundedBox args={[0.23, 0.004, 0.19]} radius={0.0015} smoothness={3} position={[0, 0.002, 0]}>
-        <meshStandardMaterial map={pad} roughness={1} bumpMap={grain} bumpScale={0.4} />
+      <RoundedBox
+        args={[0.23, 0.004, 0.19]}
+        radius={0.0015}
+        smoothness={3}
+        position={[0, 0.002, 0]}
+      >
+        <meshStandardMaterial
+          map={pad}
+          roughness={1}
+          bumpMap={grain}
+          bumpScale={0.4}
+        />
       </RoundedBox>
       <group position={[0.012, 0.004, 0.012]} rotation={[0, 0.12, 0]}>
         <mesh scale={[RX, RY, RZ]}>
           <sphereGeometry args={[1, 64, 40]} />
-          <meshPhysicalMaterial color="#e2dac3" roughness={0.38} clearcoat={0.45} clearcoatRoughness={0.25} />
+          <meshPhysicalMaterial
+            color="#e2dac3"
+            roughness={0.38}
+            clearcoat={0.45}
+            clearcoatRoughness={0.25}
+          />
         </mesh>
         {seams.map((g, i) => (
           <mesh key={i} geometry={g} userData={{ noShadow: true }}>
@@ -234,34 +306,83 @@ export const Mug: FC = () => {
     puffs.current.forEach((m, i) => {
       if (!m) return;
       const ph = (t * 0.22 + i / 3) % 1;
-      m.position.set(Math.sin(ph * 6 + i * 2) * 0.009 + (i - 1) * 0.008, 0.098 + ph * 0.1, 0.004);
+      m.position.set(
+        Math.sin(ph * 6 + i * 2) * 0.009 + (i - 1) * 0.008,
+        0.098 + ph * 0.1,
+        0.004,
+      );
       m.scale.set(0.014 + ph * 0.026, 0.026 + ph * 0.06, 1);
-      (m.material as THREE.MeshBasicMaterial).opacity = Math.sin(ph * Math.PI) * 0.16;
+      (m.material as THREE.MeshBasicMaterial).opacity =
+        Math.sin(ph * Math.PI) * 0.16;
     });
   });
 
   return (
     <>
       <mesh geometry={body}>
-        <meshPhysicalMaterial color="#b83b2e" roughness={0.22} clearcoat={1} clearcoatRoughness={0.06} side={THREE.DoubleSide} />
-        <Decal position={[0, 0.05, 0.037]} rotation={[0, 0, 0]} scale={[0.056, 0.028, 0.02]}>
-          <meshStandardMaterial map={label} transparent roughness={0.3} polygonOffset polygonOffsetFactor={-4} />
+        <meshPhysicalMaterial
+          color="#b83b2e"
+          roughness={0.22}
+          clearcoat={1}
+          clearcoatRoughness={0.06}
+          side={THREE.DoubleSide}
+        />
+        <Decal
+          position={[0, 0.05, 0.037]}
+          rotation={[0, 0, 0]}
+          scale={[0.056, 0.028, 0.02]}
+        >
+          <meshStandardMaterial
+            map={label}
+            transparent
+            roughness={0.3}
+            polygonOffset
+            polygonOffsetFactor={-4}
+          />
         </Decal>
       </mesh>
       {/* kahve */}
-      <mesh position={[0, 0.079, 0]} rotation={[-Math.PI / 2, 0, 0]} userData={{ noShadow: true }}>
+      <mesh
+        position={[0, 0.079, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        userData={{ noShadow: true }}
+      >
         <circleGeometry args={[0.0342, 48]} />
-        <meshPhysicalMaterial color="#1c0e07" roughness={0.12} clearcoat={1} clearcoatRoughness={0.05} />
+        <meshPhysicalMaterial
+          color="#1c0e07"
+          roughness={0.12}
+          clearcoat={1}
+          clearcoatRoughness={0.05}
+        />
       </mesh>
       {/* kulp */}
-      <mesh position={[0.0375, 0.05, 0]} rotation={[0, 0, -Math.PI / 2]} scale={[1.25, 1, 1]}>
+      <mesh
+        position={[0.0375, 0.05, 0]}
+        rotation={[0, 0, -Math.PI / 2]}
+        scale={[1.25, 1, 1]}
+      >
         <torusGeometry args={[0.021, 0.0052, 20, 40, Math.PI]} />
-        <meshPhysicalMaterial color="#b83b2e" roughness={0.22} clearcoat={1} clearcoatRoughness={0.06} />
+        <meshPhysicalMaterial
+          color="#b83b2e"
+          roughness={0.22}
+          clearcoat={1}
+          clearcoatRoughness={0.06}
+        />
       </mesh>
       {[0, 1, 2].map((i) => (
-        <mesh key={i} ref={(m) => void (puffs.current[i] = m)} userData={{ noShadow: true }} raycast={() => null}>
+        <mesh
+          key={i}
+          ref={(m) => void (puffs.current[i] = m)}
+          userData={{ noShadow: true }}
+          raycast={() => null}
+        >
           <planeGeometry args={[1, 1]} />
-          <meshBasicMaterial map={puff} transparent opacity={0} depthWrite={false} />
+          <meshBasicMaterial
+            map={puff}
+            transparent
+            opacity={0}
+            depthWrite={false}
+          />
         </mesh>
       ))}
     </>
@@ -278,11 +399,26 @@ type BookProps = {
   topTitle?: string;
 };
 
-export const Book: FC<BookProps> = ({ position, rotY = 0, size: [L, T, D], cover, spine, topTitle }) => {
+export const Book: FC<BookProps> = ({
+  position,
+  rotY = 0,
+  size: [L, T, D],
+  cover,
+  spine,
+  topTitle,
+}) => {
   const pages = useMemo(getPages, []);
   const spineTex = useMemo(() => (spine ? getSpine(spine) : null), [spine]);
-  const topTex = useMemo(() => (topTitle ? getCover(topTitle) : null), [topTitle]);
-  const board = { color: cover, roughness: 0.62, clearcoat: 0.12, clearcoatRoughness: 0.5 };
+  const topTex = useMemo(
+    () => (topTitle ? getCover(topTitle) : null),
+    [topTitle],
+  );
+  const board = {
+    color: cover,
+    roughness: 0.62,
+    clearcoat: 0.12,
+    clearcoatRoughness: 0.5,
+  };
   const paper = useMemo(() => {
     const t = pages.clone();
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -295,10 +431,20 @@ export const Book: FC<BookProps> = ({ position, rotY = 0, size: [L, T, D], cover
 
   return (
     <group position={position} rotation={[0, rot, 0]}>
-      <RoundedBox args={[L + 0.006, 0.0035, D]} radius={0.0012} smoothness={2} position={[0, T / 2 - 0.00175, 0]}>
+      <RoundedBox
+        args={[L + 0.006, 0.0035, D]}
+        radius={0.0012}
+        smoothness={2}
+        position={[0, T / 2 - 0.00175, 0]}
+      >
         <meshPhysicalMaterial {...board} />
       </RoundedBox>
-      <RoundedBox args={[L + 0.006, 0.0035, D]} radius={0.0012} smoothness={2} position={[0, -T / 2 + 0.00175, 0]}>
+      <RoundedBox
+        args={[L + 0.006, 0.0035, D]}
+        radius={0.0012}
+        smoothness={2}
+        position={[0, -T / 2 + 0.00175, 0]}
+      >
         <meshPhysicalMaterial {...board} />
       </RoundedBox>
       <mesh position={[0, 0, -0.003]}>
@@ -306,18 +452,32 @@ export const Book: FC<BookProps> = ({ position, rotY = 0, size: [L, T, D], cover
         <meshStandardMaterial map={paper} roughness={0.9} />
       </mesh>
       {/* sırt: yarım silindir */}
-      <mesh position={[0, 0, D / 2 - T / 2 + 0.0005]} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[T / 2, T / 2, L + 0.006, 32, 1, false, -Math.PI / 2, Math.PI]} />
+      <mesh
+        position={[0, 0, D / 2 - T / 2 + 0.0005]}
+        rotation={[0, 0, Math.PI / 2]}
+      >
+        <cylinderGeometry
+          args={[T / 2, T / 2, L + 0.006, 32, 1, false, -Math.PI / 2, Math.PI]}
+        />
         <meshPhysicalMaterial {...board} side={THREE.DoubleSide} />
       </mesh>
       {spineTex && (
         <mesh position={[0, 0, D / 2 + 0.0006]} userData={{ noShadow: true }}>
           <planeGeometry args={[L * 0.86, T * 0.7]} />
-          <meshStandardMaterial map={spineTex} transparent roughness={0.4} metalness={0.3} />
+          <meshStandardMaterial
+            map={spineTex}
+            transparent
+            roughness={0.4}
+            metalness={0.3}
+          />
         </mesh>
       )}
       {topTex && (
-        <mesh position={[0, T / 2 + 0.0002, 0]} rotation={[-Math.PI / 2, 0, 0]} userData={{ noShadow: true }}>
+        <mesh
+          position={[0, T / 2 + 0.0002, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          userData={{ noShadow: true }}
+        >
           <planeGeometry args={[L - 0.02, D - 0.03]} />
           <meshStandardMaterial map={topTex} transparent roughness={0.6} />
         </mesh>
@@ -328,8 +488,19 @@ export const Book: FC<BookProps> = ({ position, rotY = 0, size: [L, T, D], cover
 
 export const Books: FC<{ position: V3 }> = ({ position: [x, y, z] }) => (
   <group>
-    <Book position={[x, y + 0.019, z]} rotY={0.05} size={[0.25, 0.038, 0.17]} cover="#6b2f2a" spine="COMPUTER GRAPHICS" />
-    <Book position={[x + 0.006, y + 0.054, z]} rotY={-0.09} size={[0.22, 0.032, 0.155]} cover="#2f4a3c" />
+    <Book
+      position={[x, y + 0.019, z]}
+      rotY={0.05}
+      size={[0.25, 0.038, 0.17]}
+      cover="#6b2f2a"
+      spine="COMPUTER GRAPHICS"
+    />
+    <Book
+      position={[x + 0.006, y + 0.054, z]}
+      rotY={-0.09}
+      size={[0.22, 0.032, 0.155]}
+      cover="#2f4a3c"
+    />
     <Book
       position={[x - 0.004, y + 0.084, z + 0.004]}
       rotY={0.11}
@@ -354,7 +525,12 @@ const SHELF = [
 
 const Bookend: FC<{ position: V3; flip?: boolean }> = ({ position, flip }) => (
   <group position={position} rotation={[0, flip ? Math.PI : 0, 0]}>
-    <RoundedBox args={[0.003, 0.15, 0.12]} radius={0.001} smoothness={2} position={[-0.0015, 0.075, 0]}>
+    <RoundedBox
+      args={[0.003, 0.15, 0.12]}
+      radius={0.001}
+      smoothness={2}
+      position={[-0.0015, 0.075, 0]}
+    >
       <meshStandardMaterial color="#2b2d2b" metalness={0.6} roughness={0.45} />
     </RoundedBox>
     {/* kitapların altına giren taban sacı */}
@@ -376,8 +552,17 @@ export const Shelf: FC<{ position: V3 }> = ({ position: [x0, y0, z0] }) => {
         x += b.t + 0.0012;
         // yan yatır: uzunluk dikey, sırt öne; yazı yukarıdan aşağı okunur
         return (
-          <group key={b.title} position={[cx, y0 + 0.005 + b.h / 2, z0 - b.d / 2]} rotation={[0, (i % 3) * 0.012 - 0.012, -Math.PI / 2]}>
-            <Book position={[0, 0, 0]} size={[b.h, b.t, b.d]} cover={b.cover} spine={b.title} />
+          <group
+            key={b.title}
+            position={[cx, y0 + 0.005 + b.h / 2, z0 - b.d / 2]}
+            rotation={[0, (i % 3) * 0.012 - 0.012, -Math.PI / 2]}
+          >
+            <Book
+              position={[0, 0, 0]}
+              size={[b.h, b.t, b.d]}
+              cover={b.cover}
+              spine={b.title}
+            />
           </group>
         );
       })}
@@ -392,7 +577,8 @@ const ribbed = (r: number, h: number, ribs: number) => {
   const g = new THREE.SphereGeometry(1, 64, 40);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
-    const k = r * (1 + 0.08 * Math.cos(ribs * Math.atan2(p.getZ(i), p.getX(i))));
+    const k =
+      r * (1 + 0.08 * Math.cos(ribs * Math.atan2(p.getZ(i), p.getX(i))));
     p.setXYZ(i, p.getX(i) * k, p.getY(i) * h, p.getZ(i) * k);
   }
   g.computeVertexNormals();
@@ -430,12 +616,25 @@ export const Cactus: FC<{ position: V3 }> = ({ position }) => {
       <mesh geometry={body} position={[0, 0.105, 0]}>
         <meshStandardMaterial {...green} />
       </mesh>
-      <mesh geometry={pup} position={[0.019, 0.07, 0.012]} rotation={[0.3, 0, -0.5]}>
+      <mesh
+        geometry={pup}
+        position={[0.019, 0.07, 0.012]}
+        rotation={[0.3, 0, -0.5]}
+      >
         <meshStandardMaterial {...green} />
       </mesh>
       {/* tepedeki çiçek: taç yapraklar */}
       {Array.from({ length: 6 }, (_, i) => (
-        <mesh key={i} position={[Math.cos(i * 1.047) * 0.005, 0.156, Math.sin(i * 1.047) * 0.005]} rotation={[0, -i * 1.047, 0.5]} scale={[1, 0.35, 0.6]}>
+        <mesh
+          key={i}
+          position={[
+            Math.cos(i * 1.047) * 0.005,
+            0.156,
+            Math.sin(i * 1.047) * 0.005,
+          ]}
+          rotation={[0, -i * 1.047, 0.5]}
+          scale={[1, 0.35, 0.6]}
+        >
           <sphereGeometry args={[0.006, 12, 8]} />
           <meshStandardMaterial color="#ec6a94" roughness={0.6} />
         </mesh>
@@ -445,7 +644,14 @@ export const Cactus: FC<{ position: V3 }> = ({ position }) => {
 };
 
 /* ---------- Rubik küpü: siyah gövde, karışık renkli 54 etiket (tek InstancedMesh) ---------- */
-const RUBIK = ["#f4f4f0", "#ffd21f", "#c8202e", "#ff6a13", "#1250b0", "#12a150"];
+const RUBIK = [
+  "#f4f4f0",
+  "#ffd21f",
+  "#c8202e",
+  "#ff6a13",
+  "#1250b0",
+  "#12a150",
+];
 const CUBE = 0.056;
 
 export const Rubik: FC = () => {
@@ -475,7 +681,10 @@ export const Rubik: FC = () => {
           o.updateMatrix();
           m.setMatrixAt(n, o.matrix);
           // orta etiket yüzün rengi, gerisi karışık
-          m.setColorAt(n++, c.set(RUBIK[a === 0 && b === 0 ? f : Math.floor(rand() * 6)]));
+          m.setColorAt(
+            n++,
+            c.set(RUBIK[a === 0 && b === 0 ? f : Math.floor(rand() * 6)]),
+          );
         }
       }
     }
@@ -484,11 +693,24 @@ export const Rubik: FC = () => {
   }, []);
   return (
     <>
-      <RoundedBox args={[CUBE, CUBE, CUBE]} radius={0.004} smoothness={3} position={[0, CUBE / 2, 0]}>
+      <RoundedBox
+        args={[CUBE, CUBE, CUBE]}
+        radius={0.004}
+        smoothness={3}
+        position={[0, CUBE / 2, 0]}
+      >
         <meshPhysicalMaterial color="#141414" roughness={0.4} clearcoat={0.3} />
       </RoundedBox>
-      <instancedMesh ref={ref} args={[geo, undefined, 54]} userData={{ noShadow: true }}>
-        <meshPhysicalMaterial roughness={0.3} clearcoat={0.6} clearcoatRoughness={0.2} />
+      <instancedMesh
+        ref={ref}
+        args={[geo, undefined, 54]}
+        userData={{ noShadow: true }}
+      >
+        <meshPhysicalMaterial
+          roughness={0.3}
+          clearcoat={0.6}
+          clearcoatRoughness={0.2}
+        />
       </instancedMesh>
     </>
   );
@@ -524,7 +746,12 @@ export const Pencil: FC = () => {
     <group position={[0, R, 0]}>
       <mesh rotation={[0, 0, Math.PI / 2]}>
         <cylinderGeometry args={[R, R, L, 6]} />
-        <meshPhysicalMaterial color="#e5b62a" roughness={0.3} clearcoat={0.9} clearcoatRoughness={0.1} />
+        <meshPhysicalMaterial
+          color="#e5b62a"
+          roughness={0.3}
+          clearcoat={0.9}
+          clearcoatRoughness={0.1}
+        />
       </mesh>
       <mesh position={[-L / 2 - 0.007, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
         <cylinderGeometry args={[R * 1.05, R * 1.05, 0.014, 24]} />
@@ -567,18 +794,34 @@ const floppyShape = () => {
 export const Floppy: FC<{ kind: "blue" | "black" }> = ({ kind }) => {
   const face = useMemo(() => getFloppy(kind), [kind]);
   const geo = useMemo(() => {
-    const g = new THREE.ExtrudeGeometry(floppyShape(), { depth: 0.0032, bevelEnabled: false });
+    const g = new THREE.ExtrudeGeometry(floppyShape(), {
+      depth: 0.0032,
+      bevelEnabled: false,
+    });
     g.rotateX(-Math.PI / 2); // yatır: kalınlık +y
     return g;
   }, []);
   return (
     <>
       <mesh geometry={geo}>
-        <meshPhysicalMaterial color={kind === "blue" ? "#22406f" : "#1a1a1e"} roughness={0.5} clearcoat={0.3} />
+        <meshPhysicalMaterial
+          color={kind === "blue" ? "#22406f" : "#1a1a1e"}
+          roughness={0.5}
+          clearcoat={0.3}
+        />
       </mesh>
-      <mesh position={[0, 0.0033, 0]} rotation={[-Math.PI / 2, 0, 0]} userData={{ noShadow: true }}>
+      <mesh
+        position={[0, 0.0033, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        userData={{ noShadow: true }}
+      >
         <planeGeometry args={[0.09, 0.09]} />
-        <meshStandardMaterial map={face} alphaTest={0.5} roughness={0.45} metalness={0.05} />
+        <meshStandardMaterial
+          map={face}
+          alphaTest={0.5}
+          roughness={0.45}
+          metalness={0.05}
+        />
       </mesh>
     </>
   );
@@ -588,33 +831,70 @@ export const Cassette: FC = () => {
   const face = useMemo(getCassette, []);
   return (
     <>
-      <RoundedBox args={[0.1, 0.0085, 0.064]} radius={0.004} smoothness={4} position={[0, 0.00425, 0]}>
-        <meshPhysicalMaterial color="#1d1d21" roughness={0.35} clearcoat={0.6} />
+      <RoundedBox
+        args={[0.1, 0.0085, 0.064]}
+        radius={0.004}
+        smoothness={4}
+        position={[0, 0.00425, 0]}
+      >
+        <meshPhysicalMaterial
+          color="#1d1d21"
+          roughness={0.35}
+          clearcoat={0.6}
+        />
       </RoundedBox>
-      <mesh position={[0, 0.00855, 0]} rotation={[-Math.PI / 2, 0, 0]} userData={{ noShadow: true }}>
+      <mesh
+        position={[0, 0.00855, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        userData={{ noShadow: true }}
+      >
         <planeGeometry args={[0.1, 0.064]} />
-        <meshPhysicalMaterial map={face} transparent alphaTest={0.4} roughness={0.3} clearcoat={0.8} clearcoatRoughness={0.15} />
+        <meshPhysicalMaterial
+          map={face}
+          transparent
+          alphaTest={0.4}
+          roughness={0.3}
+          clearcoat={0.8}
+          clearcoatRoughness={0.15}
+        />
       </mesh>
     </>
   );
 };
 
 /* ---------- Priz şeridi ---------- */
-export const Strip: FC<{ position: V3; rotY?: number }> = ({ position, rotY = 0 }) => {
+export const Strip: FC<{ position: V3; rotY?: number }> = ({
+  position,
+  rotY = 0,
+}) => {
   const top = useMemo(getStrip, []);
   return (
     <group position={position} rotation={[0, rotY, 0]}>
-      <RoundedBox args={[0.34, 0.03, 0.075]} radius={0.008} smoothness={4} position={[0, 0.015, 0]}>
+      <RoundedBox
+        args={[0.34, 0.03, 0.075]}
+        radius={0.008}
+        smoothness={4}
+        position={[0, 0.015, 0]}
+      >
         <meshPhysicalMaterial color="#e6dfca" roughness={0.5} clearcoat={0.2} />
       </RoundedBox>
-      <mesh position={[0, 0.0303, 0]} rotation={[-Math.PI / 2, 0, 0]} userData={{ noShadow: true, touch: "strip" }}>
+      <mesh
+        position={[0, 0.0303, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        userData={{ noShadow: true, touch: "strip" }}
+      >
         <planeGeometry args={[0.34, 0.075]} />
         <meshStandardMaterial map={top} transparent roughness={0.5} />
       </mesh>
       {/* güç düğmesinin ışığı */}
       <mesh position={[0.1, 0.031, 0]}>
         <boxGeometry args={[0.02, 0.0004, 0.02]} />
-        <meshStandardMaterial color="#ff2a1f" emissive="#ff2a1f" emissiveIntensity={2.2} toneMapped={false} />
+        <meshStandardMaterial
+          color="#ff2a1f"
+          emissive="#ff2a1f"
+          emissiveIntensity={2.2}
+          toneMapped={false}
+        />
       </mesh>
     </group>
   );
@@ -639,7 +919,20 @@ export const Pushable: FC<{
     if (!group) return;
     group.position.set(x, y, z);
     group.rotation.y = rot;
-    return registerItem({ group, x, z, y, rot, vx: 0, vz: 0, vr: 0, r, h, mass, layer });
+    return registerItem({
+      group,
+      x,
+      z,
+      y,
+      rot,
+      vx: 0,
+      vz: 0,
+      vr: 0,
+      r,
+      h,
+      mass,
+      layer,
+    });
     // başlangıç durumu yalnızca bir kez okunur
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

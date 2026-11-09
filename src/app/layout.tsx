@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import Script from "next/script";
+import { StyledJsxRegistry } from "./registry";
 
 const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
@@ -120,7 +121,7 @@ export default function RootLayout({
             ]),
           }}
         />
-        {children}
+        <StyledJsxRegistry>{children}</StyledJsxRegistry>
         <Script
           id="favicon-script"
           src={`${process.env.NEXT_PUBLIC_BASE_PATH}/favicon.js`}

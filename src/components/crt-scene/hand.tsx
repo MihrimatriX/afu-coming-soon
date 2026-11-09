@@ -3,7 +3,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type FC } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import { chain, fingerGeometry, KNUCKLES, palmGeometry, POINTING, THUMB } from "./hand-geometry";
+import {
+  chain,
+  fingerGeometry,
+  KNUCKLES,
+  palmGeometry,
+  POINTING,
+  THUMB,
+} from "./hand-geometry";
 import { getPuff } from "./textures";
 import { shock, SHOCK_TIME, stepItems, tagOf, touch } from "./touch";
 import { playZap } from "./sfx";
@@ -20,7 +27,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 const AXIS_Z = new THREE.Vector3(0, 0, 1);
 const SKIN = new THREE.Color("#e8b394");
 const CHAR = new THREE.Color("#3a2a24");
-const noRay = (o: THREE.Object3D) => o.traverse((c) => void (c.raycast = () => {}));
+const noRay = (o: THREE.Object3D) =>
+  o.traverse((c) => void (c.raycast = () => {}));
 const rnd = (a: number) => (Math.random() * 2 - 1) * a;
 
 /* ---------- El modeli: avuç + dört parmak + başparmak + tırnaklar ---------- */
@@ -29,13 +37,22 @@ const HandModel: FC<{ skin: THREE.MeshStandardMaterial }> = ({ skin }) => {
     const fingers = POINTING.map((f) => {
       const [kx, ky, kz] = KNUCKLES[f.knuckle];
       const base = new THREE.Vector3(kx, ky, kz + 0.012);
-      return fingerGeometry(chain(base, f.yaw, f.pitch, f.lens, f.bends), f.radii);
+      return fingerGeometry(
+        chain(base, f.yaw, f.pitch, f.lens, f.bends),
+        f.radii,
+      );
     });
     const thumb = fingerGeometry(THUMB, THUMB.radii);
     return { palm: palmGeometry(), fingers, thumb, tip: fingers[0].tip };
   }, []);
   const nailMat = useMemo(
-    () => new THREE.MeshPhysicalMaterial({ color: "#f3cdbd", roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.12 }),
+    () =>
+      new THREE.MeshPhysicalMaterial({
+        color: "#f3cdbd",
+        roughness: 0.22,
+        clearcoat: 1,
+        clearcoatRoughness: 0.12,
+      }),
     [],
   );
   useEffect(
@@ -58,7 +75,13 @@ const HandModel: FC<{ skin: THREE.MeshStandardMaterial }> = ({ skin }) => {
         ))}
         {/* tırnaklar yalnızca görünen parmaklarda: kıvrık parmakların tırnakları avuç içinde kalır */}
         {[parts.fingers[0], parts.thumb].map((f, i) => (
-          <mesh key={`n${i}`} position={f.nail.pos} quaternion={f.nail.quat} scale={[f.nail.r * 0.8, f.nail.r * 0.2, f.nail.r * 1.2]} material={nailMat}>
+          <mesh
+            key={`n${i}`}
+            position={f.nail.pos}
+            quaternion={f.nail.quat}
+            scale={[f.nail.r * 0.8, f.nail.r * 0.2, f.nail.r * 1.2]}
+            material={nailMat}
+          >
             <sphereGeometry args={[1, 20, 12]} />
           </mesh>
         ))}
@@ -89,11 +112,28 @@ const ShockFx: FC = () => {
     [],
   );
   const arcGeos = useMemo(
-    () => [0, 1, 2].map(() => new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(30), 3))),
+    () =>
+      [0, 1, 2].map(() =>
+        new THREE.BufferGeometry().setAttribute(
+          "position",
+          new THREE.BufferAttribute(new Float32Array(30), 3),
+        ),
+      ),
     [],
   );
-  const arcMat = useMemo(() => new THREE.LineBasicMaterial({ color: "#d6f2ff", toneMapped: false, transparent: true }), []);
-  const arcObjs = useMemo(() => arcGeos.map((g) => new THREE.Line(g, arcMat)), [arcGeos, arcMat]);
+  const arcMat = useMemo(
+    () =>
+      new THREE.LineBasicMaterial({
+        color: "#d6f2ff",
+        toneMapped: false,
+        transparent: true,
+      }),
+    [],
+  );
+  const arcObjs = useMemo(
+    () => arcGeos.map((g) => new THREE.Line(g, arcMat)),
+    [arcGeos, arcMat],
+  );
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
@@ -121,7 +161,11 @@ const ShockFx: FC = () => {
           s.o.position.copy(s.p[i]);
           s.o.lookAt(s.tmp.copy(s.p[i]).add(s.v[i]));
           const k = Math.max(0, s.life[i]) * 2.2;
-          s.o.scale.set(0.0011 * k, 0.0011 * k, 0.004 + s.v[i].length() * 0.012 * k);
+          s.o.scale.set(
+            0.0011 * k,
+            0.0011 * k,
+            0.004 + s.v[i].length() * 0.012 * k,
+          );
         } else {
           s.o.scale.setScalar(0);
         }
@@ -135,8 +179,12 @@ const ShockFx: FC = () => {
     arcObjs.forEach((line, a) => {
       line.visible = on && Math.random() < 0.7;
       if (!line.visible) return;
-      const end = s.tmp.copy(touch.tip).add(new THREE.Vector3(rnd(0.02), rnd(0.015), rnd(0.02)));
-      const attr = line.geometry.getAttribute("position") as THREE.BufferAttribute;
+      const end = s.tmp
+        .copy(touch.tip)
+        .add(new THREE.Vector3(rnd(0.02), rnd(0.015), rnd(0.02)));
+      const attr = line.geometry.getAttribute(
+        "position",
+      ) as THREE.BufferAttribute;
       for (let k = 0; k < 10; k++) {
         const f = k / 9;
         const j = k === 0 || k === 9 ? 0 : 0.008 + a * 0.002;
@@ -168,27 +216,51 @@ const ShockFx: FC = () => {
       }
       s.smokeAge[i] = (s.smokeAge[i] + dt) % 3.2;
       const age = s.smokeAge[i] / 3.2;
-      p.position.copy(touch.tip).add(s.tmp.set(Math.sin(age * 7 + i) * 0.012, 0.01 + age * 0.13, 0));
+      p.position
+        .copy(touch.tip)
+        .add(s.tmp.set(Math.sin(age * 7 + i) * 0.012, 0.01 + age * 0.13, 0));
       p.scale.setScalar(0.02 + age * 0.07);
       p.quaternion.copy(state.camera.quaternion);
-      mat.opacity = Math.sin(age * Math.PI) * 0.28 * Math.min(1, (shock.char - 0.3) * 2);
+      mat.opacity =
+        Math.sin(age * Math.PI) * 0.28 * Math.min(1, (shock.char - 0.3) * 2);
     });
   });
 
   return (
     <group userData={{ noShadow: true }}>
-      <instancedMesh ref={sparks} args={[undefined, undefined, SPARKS]} userData={{ noShadow: true }} frustumCulled={false}>
+      <instancedMesh
+        ref={sparks}
+        args={[undefined, undefined, SPARKS]}
+        userData={{ noShadow: true }}
+        frustumCulled={false}
+      >
         <boxGeometry args={[1, 1, 1]} />
         <meshBasicMaterial color="#ffe2a8" toneMapped={false} />
       </instancedMesh>
       {arcObjs.map((l, i) => (
         <primitive key={i} object={l} />
       ))}
-      <pointLight ref={light} color="#9fdcff" intensity={0} distance={1} decay={2} />
+      <pointLight
+        ref={light}
+        color="#9fdcff"
+        intensity={0}
+        distance={1}
+        decay={2}
+      />
       {[0, 1, 2, 3].map((i) => (
-        <mesh key={i} ref={(o) => void (smoke.current[i] = o)} userData={{ noShadow: true }}>
+        <mesh
+          key={i}
+          ref={(o) => void (smoke.current[i] = o)}
+          userData={{ noShadow: true }}
+        >
           <planeGeometry args={[1, 1]} />
-          <meshBasicMaterial map={puff} color="#9a9a9a" transparent opacity={0} depthWrite={false} />
+          <meshBasicMaterial
+            map={puff}
+            color="#9a9a9a"
+            transparent
+            opacity={0}
+            depthWrite={false}
+          />
         </mesh>
       ))}
     </group>
@@ -274,7 +346,8 @@ export const TouchHand: FC = () => {
     if (!g) return;
     const dt = Math.min(rawDt, 0.05) || 0.016;
     g.visible = touch.visible;
-    touch.pressed += ((touch.down ? 1 : 0) - touch.pressed) * (1 - Math.exp(-22 * dt));
+    touch.pressed +=
+      ((touch.down ? 1 : 0) - touch.pressed) * (1 - Math.exp(-22 * dt));
     if (!touch.down) shock.armed = true;
 
     // imlecin altındaki yüzey: ışın testi pahalı, yalnızca imleç oynayınca yapılır
@@ -285,12 +358,16 @@ export const TouchHand: FC = () => {
       const hit = rc.intersectObjects(state.scene.children, true)[0];
       if (hit) {
         s.n.set(0, 1, 0);
-        if (hit.face) s.n.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);
+        if (hit.face)
+          s.n.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);
         if (s.n.dot(rc.ray.direction) > 0) s.n.negate();
         s.hit.copy(hit.point);
         s.tag = tagOf(hit.object);
         s.uvx = hit.uv?.x ?? 0;
-        touch.keyIndex = s.tag === "keys" && hit.instanceId !== undefined ? hit.instanceId : -1;
+        touch.keyIndex =
+          s.tag === "keys" && hit.instanceId !== undefined
+            ? hit.instanceId
+            : -1;
       } else {
         rc.ray.at(1.2, s.hit);
         s.n.set(0, 1, 0);
@@ -301,7 +378,13 @@ export const TouchHand: FC = () => {
 
     // prize bas → çarpıl (basılı tutunca tekrar tekrar değil: bırakıp yeniden basmak gerekir)
     const onOutlet = s.tag === "outlet" || (s.tag === "strip" && s.uvx < 0.68);
-    if (onOutlet && touch.down && touch.pressed > 0.55 && shock.armed && shock.t <= 0) {
+    if (
+      onOutlet &&
+      touch.down &&
+      touch.pressed > 0.55 &&
+      shock.armed &&
+      shock.t <= 0
+    ) {
       shock.t = SHOCK_TIME;
       shock.armed = false;
       shock.char = 1;
@@ -316,7 +399,9 @@ export const TouchHand: FC = () => {
     s.recoil = Math.max(0, s.recoil - dt * 1.6);
 
     // havada 3 cm; basınca yüzeye iner
-    s.target.copy(s.hit).addScaledVector(s.n, 0.032 * (1 - touch.pressed) + 0.001);
+    s.target
+      .copy(s.hit)
+      .addScaledVector(s.n, 0.032 * (1 - touch.pressed) + 0.001);
     if (!s.placed) {
       touch.tip.copy(s.target);
       s.placed = true;
@@ -330,7 +415,9 @@ export const TouchHand: FC = () => {
     // parmak, dokunduğu yüzeye doğru biraz daha eğilir; hafif yana yatık
     s.d.copy(POINT_DIR).addScaledVector(s.n, -0.35).normalize();
     s.m.lookAt(s.zero, s.d, UP);
-    s.q.setFromRotationMatrix(s.m).multiply(s.qr.setFromAxisAngle(AXIS_Z, 0.22));
+    s.q
+      .setFromRotationMatrix(s.m)
+      .multiply(s.qr.setFromAxisAngle(AXIS_Z, 0.22));
     g.position.copy(touch.tip);
     g.quaternion.copy(s.q);
 
@@ -349,7 +436,10 @@ export const TouchHand: FC = () => {
     }
     if (s.recoil > 0) {
       const k = Math.sin(s.recoil * Math.PI * 0.5) * 0.07;
-      g.position.addScaledVector(s.back.copy(state.camera.position).sub(touch.tip).normalize(), k);
+      g.position.addScaledVector(
+        s.back.copy(state.camera.position).sub(touch.tip).normalize(),
+        k,
+      );
     }
     // akım sırasında hafif, kesilince tam kararma
     skin.color.copy(SKIN).lerp(CHAR, shock.char * (shock.t > 0 ? 0.25 : 0.8));

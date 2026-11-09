@@ -4,7 +4,8 @@ import { SOCIAL_LINKS } from "@/constants/social-links";
 
 export const metadata: Metadata = {
   title: "404 — Sinyal Yok | Ahmet Faruk Uzunkaya",
-  description: "Aradığın sayfa bu kanalda yayında değil. Ana sayfaya dönerek devam edebilirsin.",
+  description:
+    "Aradığın sayfa bu kanalda yayında değil. Ana sayfaya dönerek devam edebilirsin.",
   // layout'taki "index, follow" (googleBot dahil) 404'te geçerli olmasın
   robots: { index: false, follow: true },
 };
@@ -18,7 +19,9 @@ const TEXT = {
 };
 
 // ANASAYFA bağlantısı yeni sekme açmasın, aynı sekmede ana sayfaya dönsün
-const LINKS = SOCIAL_LINKS.map((l) => (l.icon === "home" ? { ...l, url: "/" } : l));
+const LINKS = SOCIAL_LINKS.map((l) =>
+  l.icon === "home" ? { ...l, url: "/" } : l,
+);
 
 export default function NotFound() {
   return <CrtPage text={TEXT} links={LINKS} />;

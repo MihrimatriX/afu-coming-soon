@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useRef, type FC } from "react";
 import { useCursorPosition } from "@/hooks/use-cursor-position";
-import styles from "./custom-cursor.module.css";
 
 interface ConfettiParticle {
   id: number;
@@ -33,9 +32,9 @@ export const CustomCursor: FC = () => {
       const target = e.target as HTMLElement;
       setIsHovering(
         target.tagName === "BUTTON" ||
-        target.tagName === "A" ||
-        !!target.closest("button, a") ||
-        window.getComputedStyle(target).cursor === "pointer"
+          target.tagName === "A" ||
+          !!target.closest("button, a") ||
+          window.getComputedStyle(target).cursor === "pointer",
       );
     };
 
@@ -52,10 +51,10 @@ export const CustomCursor: FC = () => {
 
   useEffect(() => {
     let messageTimeout: NodeJS.Timeout | null = null;
-    
+
     const handleContextMenu = (e: MouseEvent) => {
       e.preventDefault();
-      
+
       // Önceki animasyonu temizle
       if (animationFrameRef.current) {
         cancelAnimationFrame(animationFrameRef.current);
@@ -64,7 +63,7 @@ export const CustomCursor: FC = () => {
       if (messageTimeout) {
         clearTimeout(messageTimeout);
       }
-      
+
       // Konfeti oluştur
       const particles: ConfettiParticle[] = [];
       for (let i = 0; i < 30; i++) {
@@ -79,7 +78,7 @@ export const CustomCursor: FC = () => {
       }
       setConfetti(particles);
       setShowContextMessage(true);
-      
+
       // Konfeti animasyonu
       const startTime = Date.now();
       const animate = () => {
@@ -103,14 +102,16 @@ export const CustomCursor: FC = () => {
         }
       };
       animationFrameRef.current = requestAnimationFrame(animate);
-      
+
       messageTimeout = setTimeout(() => {
         setShowContextMessage(false);
         messageTimeout = null;
       }, 4000);
     };
 
-    window.addEventListener("contextmenu", handleContextMenu, { passive: false });
+    window.addEventListener("contextmenu", handleContextMenu, {
+      passive: false,
+    });
     return () => {
       window.removeEventListener("contextmenu", handleContextMenu);
       if (animationFrameRef.current) {
@@ -128,7 +129,7 @@ export const CustomCursor: FC = () => {
       {confetti.map((particle) => (
         <div
           key={particle.id}
-          className={styles.confettiParticle}
+          className="confettiParticle"
           style={{
             left: `${particle.x}px`,
             top: `${particle.y}px`,
@@ -140,24 +141,148 @@ export const CustomCursor: FC = () => {
       ))}
       <div
         ref={cursorRef}
-        className={`${styles.customCursor} ${isHovering ? styles.hover : ""} ${styles.light}`}
+        className={`customCursor ${isHovering ? "hover" : ""} light`}
         aria-hidden="true"
       >
-        <div className={styles.cursorInner}>
-          <div className={styles.cursorDot} />
+        <div className="cursorInner">
+          <div className="cursorDot" />
         </div>
       </div>
       {showContextMessage && (
         <div
-          className={styles.contextMessage}
+          className="contextMessage"
           style={{
             left: `${cursorPos.x}px`,
             top: `${cursorPos.y + 30}px`,
           }}
         >
-          <span>Burayı geliştirmek için uğraşıyorum umarım kafamdaki gibi olur</span>
+          <span>
+            Burayı geliştirmek için uğraşıyorum umarım kafamdaki gibi olur
+          </span>
         </div>
       )}
+      <style jsx>{`
+        .customCursor {
+          width: 20px;
+          height: 20px;
+          position: fixed;
+          pointer-events: none;
+          z-index: 99999;
+          transform: translate(-50%, -50%);
+          will-change: transform;
+        }
+
+        .customCursor.light {
+          mix-blend-mode: normal;
+        }
+
+        .customCursor.hover {
+          width: 28px;
+          height: 28px;
+        }
+
+        .cursorInner {
+          width: 100%;
+          height: 100%;
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          transform: translate(-50%, -50%);
+          border: 2px solid #22c55e;
+          border-radius: 50%;
+          background: rgba(34, 197, 94, 0.2);
+          box-shadow: 0 0 10px rgba(34, 197, 94, 0.5);
+        }
+
+        .customCursor.hover .cursorInner {
+          border-width: 2.5px;
+          background: rgba(34, 197, 94, 0.3);
+          box-shadow: 0 0 15px rgba(34, 197, 94, 0.7);
+        }
+
+        .cursorDot {
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          transform: translate(-50%, -50%);
+          width: 6px;
+          height: 6px;
+          border-radius: 50%;
+          background: #22c55e;
+          box-shadow: 0 0 8px rgba(34, 197, 94, 0.8);
+        }
+
+        .confettiParticle {
+          position: fixed;
+          pointer-events: none;
+          z-index: 100001;
+          transform: translate(-50%, -50%);
+          background: #22c55e;
+          border-radius: 50%;
+          box-shadow: 0 0 6px rgba(34, 197, 94, 0.8);
+          animation: confettiFall 2s ease-out forwards;
+        }
+
+        @keyframes confettiFall {
+          0% {
+            opacity: 1;
+            transform: translate(-50%, -50%) rotate(0deg) scale(1);
+          }
+          100% {
+            opacity: 0;
+            transform: translate(-50%, -50%) rotate(720deg) scale(0.5);
+          }
+        }
+
+        .contextMessage {
+          position: fixed;
+          pointer-events: none;
+          z-index: 100000;
+          transform: translateX(-50%);
+          background: rgba(17, 24, 39, 0.98);
+          color: #22c55e;
+          padding: 1rem 1.5rem;
+          border-radius: 0.5rem;
+          border: 2px solid #22c55e;
+          box-shadow:
+            0 0 20px rgba(34, 197, 94, 0.6),
+            0 4px 12px rgba(0, 0, 0, 0.4),
+            inset 0 0 20px rgba(34, 197, 94, 0.1);
+          font-family: "Courier New", "Consolas", "Monaco", monospace;
+          font-size: 0.875rem;
+          font-weight: 600;
+          letter-spacing: 0.05em;
+          max-width: 400px;
+          text-align: center;
+          line-height: 1.5;
+          animation:
+            contextFadeIn 0.3s ease-out,
+            contextFadeOut 0.3s ease-in 3.7s forwards;
+          text-shadow: 0 0 10px rgba(34, 197, 94, 0.5);
+        }
+
+        @keyframes contextFadeIn {
+          from {
+            opacity: 0;
+            transform: translateX(-50%) translateY(-10px);
+          }
+          to {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+          }
+        }
+
+        @keyframes contextFadeOut {
+          from {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+          }
+          to {
+            opacity: 0;
+            transform: translateX(-50%) translateY(-10px);
+          }
+        }
+      `}</style>
     </>
   );
 };

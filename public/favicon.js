@@ -159,7 +159,7 @@
           document.removeEventListener("visibilitychange", onVisibilityChange);
           typeAndEraseTitle();
         }
-      }
+      },
     );
   }
 
