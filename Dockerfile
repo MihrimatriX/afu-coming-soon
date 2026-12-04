@@ -1,33 +1,14 @@
-# Temel imaj olarak Node.js'in resmi imajını kullanıyoruz
-FROM node:lts-trixie-slim AS base
+# Site `output: "export"` ile tamamen statik üretiliyor (out/); `next start` bu modda çalışmaz.
+# Bu yüzden Node yalnızca build için kullanılır, servis eden nginx'tir (son imajda Node yok).
 
-# Çalışma dizinini ayarlıyoruz
+FROM node:lts-trixie-slim AS build
 WORKDIR /app
-
-# Bağımlılıkları yüklemek için gerekli dosyaları kopyalıyoruz
-COPY package.json package-lock.json* ./
-
-# Bağımlılıkları yüklüyoruz
-FROM base AS dependencies
-RUN npm install
-
-# Geliştirme bağımlılıklarını içeren katman
-FROM dependencies AS build
-WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
 COPY . .
-COPY --from=dependencies /app/node_modules ./node_modules
 RUN npm run build
 
-# Üretim katmanı
-FROM base AS deploy
-ENV NODE_ENV production
-
-# Üretim için optimize edilmiş bağımlılıkları yüklüyoruz
-COPY --from=dependencies /app/node_modules ./node_modules
-COPY --from=build /app/.next ./.next
-COPY --from=build /app/public ./public
-COPY --from=build /app/package.json ./package.json
-
-# Uygulamayı çalıştırıyoruz
+FROM nginxinc/nginx-unprivileged:stable-alpine AS deploy
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/out /usr/share/nginx/html
 EXPOSE 3000
-CMD ["npm", "start"]
