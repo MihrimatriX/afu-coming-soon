@@ -11,7 +11,7 @@ import {
 } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { ContactShadows } from "@react-three/drei";
+import { ContactShadows, PerformanceMonitor } from "@react-three/drei";
 import {
   Bloom,
   EffectComposer,
@@ -254,8 +254,22 @@ const Scene: FC<{
   text: ScreenText;
   onCompiled: () => void;
 }> = ({ links, text, onCompiled }) => {
+  // Zayıf GPU: kare hızı birkaç saniye boyunca alt sınırın altında kalırsa kalite bir kez düşürülür
+  // (piksel oranı 1, daha küçük temas gölgesi, daha az MSAA). Geri yükseltilmez; gidip gelmek her
+  // seferinde efekt shader'larını yeniden derletip takılma yaratırdı.
+  const [low, setLow] = useState(false);
+  const setDpr = useThree((s) => s.setDpr);
+  const onDecline = useMemo(
+    () => () => {
+      setDpr(1);
+      setLow(true);
+    },
+    [setDpr],
+  );
+
   return (
     <>
+      <PerformanceMonitor onDecline={onDecline} flipflops={1} />
       <color attach="background" args={["#050505"]} />
       <Rig />
       <hemisphereLight args={["#9fb8a8", "#1a1008", 0.14]} />
@@ -337,11 +351,11 @@ const Scene: FC<{
         scale={[1.6, 1.1]}
         blur={2.4}
         far={0.3}
-        resolution={1024}
+        resolution={low ? 512 : 1024}
         color="#000000"
       />
 
-      <EffectComposer multisampling={4}>
+      <EffectComposer multisampling={low ? 2 : 4}>
         <Bloom
           mipmapBlur
           intensity={0.4}

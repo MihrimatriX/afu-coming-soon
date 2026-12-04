@@ -330,6 +330,12 @@ export const CrtScreen: FC<Props> = ({
   );
   const glitch = useRef({ until: 0, next: 2 });
   const last = useRef(-1);
+  // son çizimin girdileri: değişmedikçe yeniden çizilmez
+  const drawn = useRef<{
+    key: string | null;
+    links?: ScreenLink[];
+    text?: ScreenText;
+  }>({ key: null });
   const mat = useRef<THREE.ShaderMaterial>(null);
   const boot = useRef(0);
   // olay dinleyicileri en güncel değeri okusun
@@ -343,7 +349,10 @@ export const CrtScreen: FC<Props> = ({
       .getPropertyValue("--font-space-grotesk")
       .trim();
     if (fam) font.current = fam;
-    document.fonts.load(`800 100px ${font.current}`).catch(() => undefined);
+    document.fonts
+      .load(`800 100px ${font.current}`)
+      .then(() => void (drawn.current = { key: null })) // yazı tipi inince bir kez yeniden çiz
+      .catch(() => undefined);
 
     const onKey = (e: KeyboardEvent) => {
       const i = Number(e.key) - 1;
@@ -388,18 +397,42 @@ export const CrtScreen: FC<Props> = ({
     }
     // düğmeler üstüne gelince ~0.1 sn'de dolar, ayrılınca söner
     const k = Math.min(1, rawDt * 14);
-    lvl.current.forEach(
-      (v, i) =>
-        void (lvl.current[i] = v + ((i === hover.current ? 1 : 0) - v) * k),
-    );
-    // içerik ~24 kare/sn'de yeniden çizilir
+    lvl.current.forEach((v, i) => {
+      const target = i === hover.current ? 1 : 0;
+      const next = v + (target - v) * k;
+      // hedefe yeterince yaklaşınca otur: sonsuza dek küçük değişiklik üretip yeniden çizdirmesin
+      lvl.current[i] = Math.abs(target - next) < 0.004 ? target : next;
+    });
+    // içerik en fazla ~24 kare/sn'de yeniden çizilir
     if (t - last.current < 1 / 24) return;
     last.current = t;
+    const pressed =
+      flash.current.until > performance.now() ? flash.current.i : -1;
+    const glitching = t < glitch.current.until || shock.t > 0;
+    // Görüntü yalnızca bu girdilere bağlı. Değişmedilerse canvas'ı yeniden çizip 1024×768 dokuyu
+    // GPU'ya tekrar yüklemenin (mipmap'leriyle) anlamı yok; boşta saniyede ~24 yükleme yerine ~3.
+    const key = glitching
+      ? null
+      : [
+          pressed,
+          t % 1 < 0.55,
+          t % 0.8 < 0.5,
+          font.current,
+          ...lvl.current.map((v) => Math.round(v * 100)),
+        ].join();
+    if (
+      key !== null &&
+      key === drawn.current.key &&
+      drawn.current.links === links &&
+      drawn.current.text === text
+    )
+      return;
+    drawn.current = { key, links, text };
     draw(ctx, {
       t,
       lvl: lvl.current,
-      pressed: flash.current.until > performance.now() ? flash.current.i : -1,
-      glitch: t < glitch.current.until || shock.t > 0 ? Math.random() : 0,
+      pressed,
+      glitch: glitching ? Math.random() : 0,
       font: font.current,
       links,
       text,
