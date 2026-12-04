@@ -11,7 +11,7 @@ import {
 } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { ContactShadows, Environment, Lightformer } from "@react-three/drei";
+import { ContactShadows } from "@react-three/drei";
 import {
   Bloom,
   EffectComposer,
@@ -20,7 +20,6 @@ import {
   Vignette,
 } from "@react-three/postprocessing";
 import { BlendFunction, ToneMappingMode } from "postprocessing";
-import { RectAreaLightUniformsLib } from "three/addons/lights/RectAreaLightUniformsLib.js";
 import { bootProgress } from "@/components/boot-progress";
 import { Icon } from "@/components/icon";
 import { useFluorescentHum } from "@/hooks/use-fluorescent-hum";
@@ -46,9 +45,12 @@ import {
 } from "./props";
 import * as tex from "./textures";
 import { crt, shock, SHOCK_TIME } from "./touch";
+import { EnvLights } from "./env-lights";
+import { loadLtc } from "./ltc";
 import { Calendar, Desk, Fluorescent, Outlet, Wall, WALL_Z } from "./room";
 
-RectAreaLightUniformsLib.init();
+// ekran ışığının (RectAreaLight) LTC tabloları: paket çalışır çalışmaz indirmeye başla
+const ltcReady = loadLtc();
 
 // Kütüphane içinden gelen, projeden düzeltilemeyen iki zararsız uyarı susturulur:
 // Clock: R3F, createStore içinde new THREE.Clock() çağırıyor (9.8.2'de hâlâ öyle).
@@ -261,33 +263,7 @@ const Scene: FC<{
       <Fluorescent />
 
       {/* yansımalar: gerçek HDR yerine kod ile kurulan ışık levhaları (floresan + hafif dolgu) */}
-      <Environment resolution={256} frames={1}>
-        <color attach="background" args={["#040504"]} />
-        <Lightformer
-          form="rect"
-          intensity={9}
-          color="#eaffef"
-          position={[0, 1.4, -0.5]}
-          rotation-x={Math.PI / 2}
-          scale={[2.4, 0.16, 1]}
-        />
-        <Lightformer
-          form="rect"
-          intensity={3.2}
-          color="#eaffef"
-          position={[0.3, 1.25, 1.7]}
-          rotation-x={Math.PI / 2}
-          scale={[1.5, 0.22, 1]}
-        />
-        <Lightformer
-          form="rect"
-          intensity={0.5}
-          color="#9fc4a8"
-          position={[-2, 0.6, 1]}
-          rotation-y={Math.PI / 2}
-          scale={[2, 1, 1]}
-        />
-      </Environment>
+      <EnvLights />
 
       <Wall />
       <Calendar />
@@ -403,6 +379,8 @@ export const CrtScene: FC<{ links: ScreenLink[]; text: ScreenText }> = ({
         await nextFrame();
         if (!alive) return;
       }
+      await ltcReady;
+      if (!alive) return;
       setTexturesReady(true);
     })();
     return () => void (alive = false);
