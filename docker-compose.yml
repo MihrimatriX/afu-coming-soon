@@ -1,5 +1,3 @@
-version: '3'
-
 services:
   afu-coming-soon:
     container_name: afu-coming-soon
@@ -8,11 +6,7 @@ services:
       dockerfile: Dockerfile
     ports:
       - "8085:3000"
-    environment:
-      - NODE_ENV=production
     restart: always
-    volumes:
-      - ./public:/app/public
     networks:
       - proxy-network
 

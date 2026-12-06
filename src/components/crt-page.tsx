@@ -1,6 +1,6 @@
 "use client";
 
-import type { FC } from "react";
+import { useEffect, type FC } from "react";
 import dynamic from "next/dynamic";
 import { Title } from "@/components/title";
 import { SubtitleContainer } from "@/components/subtitle-container";
@@ -12,6 +12,7 @@ import { CustomCursor } from "@/components/custom-cursor";
 import type { ScreenText } from "@/components/crt-scene/crt-screen";
 import { BootScreen } from "@/components/boot-screen";
 import { useScene3d } from "@/hooks/use-scene-3d";
+import { fetchLtc } from "@/components/crt-scene/ltc-fetch";
 import type { SocialLinkData } from "@/constants/social-links";
 
 // Three.js paketleri ağır: yalnızca masaüstünde ve WebGL varsa yüklenir
@@ -29,6 +30,10 @@ type Props = {
 export const CrtPage: FC<Props> = ({ text, links }) => {
   // Masaüstü + WebGL: gerçek 3B sahne. Mobil ya da WebGL yoksa: CSS sürümü.
   const scene3d = useScene3d();
+  // 3B paket inerken ekran ışığının tablosu da paralel insin
+  useEffect(() => {
+    if (scene3d) void fetchLtc().catch(() => undefined);
+  }, [scene3d]);
 
   return (
     <>

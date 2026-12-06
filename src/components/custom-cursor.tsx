@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef, type FC } from "react";
-import { useCursorPosition } from "@/hooks/use-cursor-position";
+import { useCursorFollow } from "@/hooks/use-cursor-position";
 
 interface ConfettiParticle {
   id: number;
@@ -13,19 +13,16 @@ interface ConfettiParticle {
 }
 
 export const CustomCursor: FC = () => {
-  const cursorPos = useCursorPosition();
   const [isHovering, setIsHovering] = useState(false);
-  const [showContextMessage, setShowContextMessage] = useState(false);
+  // sağ tık mesajı, tıklanan yerde açılır ve orada kalır
+  const [contextMessageAt, setContextMessageAt] = useState<{
+    x: number;
+    y: number;
+  } | null>(null);
   const [confetti, setConfetti] = useState<ConfettiParticle[]>([]);
   const cursorRef = useRef<HTMLDivElement>(null);
   const animationFrameRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (cursorRef.current) {
-      cursorRef.current.style.left = `${cursorPos.x}px`;
-      cursorRef.current.style.top = `${cursorPos.y}px`;
-    }
-  }, [cursorPos.x, cursorPos.y]);
+  useCursorFollow(cursorRef);
 
   useEffect(() => {
     const handleMouseOver = (e: MouseEvent) => {
@@ -77,7 +74,7 @@ export const CustomCursor: FC = () => {
         });
       }
       setConfetti(particles);
-      setShowContextMessage(true);
+      setContextMessageAt({ x: e.clientX, y: e.clientY });
 
       // Konfeti animasyonu
       const startTime = Date.now();
@@ -104,7 +101,7 @@ export const CustomCursor: FC = () => {
       animationFrameRef.current = requestAnimationFrame(animate);
 
       messageTimeout = setTimeout(() => {
-        setShowContextMessage(false);
+        setContextMessageAt(null);
         messageTimeout = null;
       }, 4000);
     };
@@ -148,12 +145,12 @@ export const CustomCursor: FC = () => {
           <div className="cursorDot" />
         </div>
       </div>
-      {showContextMessage && (
+      {contextMessageAt && (
         <div
           className="contextMessage"
           style={{
-            left: `${cursorPos.x}px`,
-            top: `${cursorPos.y + 30}px`,
+            left: `${contextMessageAt.x}px`,
+            top: `${contextMessageAt.y + 30}px`,
           }}
         >
           <span>
@@ -166,6 +163,8 @@ export const CustomCursor: FC = () => {
           width: 20px;
           height: 20px;
           position: fixed;
+          left: 0;
+          top: 0;
           pointer-events: none;
           z-index: 99999;
           transform: translate(-50%, -50%);
