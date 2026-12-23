@@ -4,7 +4,8 @@ import { useLayoutEffect, useMemo, useRef, type FC } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { RoundedBox } from "@react-three/drei";
-import { getCalendar, getWall, getWood } from "./textures";
+import { place, Scatter } from "./scatter";
+import { getCalendar, getClock, getWall, getWood } from "./textures";
 import { shock } from "./touch";
 
 // Masa yüzeyi y=0. Duvar z=-0.70'te. Kamera +z tarafında.
@@ -16,8 +17,10 @@ export const Desk: FC = () => {
   const top = {
     map,
     bumpMap: bump,
-    bumpScale: 0.5,
-    roughness: 0.4,
+    bumpScale: 0.7,
+    // pürüz dokusu ortalama ~0.55: çarpınca yine ~0.4; damarlar mat, cila parlak kalır
+    roughnessMap: bump,
+    roughness: 0.72,
     clearcoat: 0.75,
     clearcoatRoughness: 0.2,
   };
@@ -211,21 +214,127 @@ export const Fluorescent: FC = () => {
   );
 };
 
-/* ---------- Duvar takvimi ---------- */
+/* ---------- Duvar takvimi: spiral ciltli, alt köşesi kıvrılmış ---------- */
+const RINGS = Array.from({ length: 17 }, (_, i) =>
+  place(
+    [(i - 8) * 0.0094, 0.109, 0.003],
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)),
+  ),
+);
+
+const calendarSheet = () => {
+  const g = new THREE.PlaneGeometry(0.17, 0.22, 16, 24);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    // alt kenar duvardan hafif açık, sağ alt köşe daha çok
+    const low = Math.max(0, -p.getY(i) / 0.11);
+    const k = Math.max(0, p.getX(i) / 0.085 + low - 1.05);
+    p.setZ(i, low * low * 0.004 + k * k * 0.016);
+  }
+  g.computeVertexNormals();
+  return g;
+};
+
 export const Calendar: FC = () => {
   const map = useMemo(getCalendar, []);
+  const sheet = useMemo(calendarSheet, []);
   return (
     <group position={[-0.64, 0.42, WALL_Z + 0.004]} rotation={[0, 0, 0.05]}>
-      <mesh position={[0, 0, 0.001]}>
+      <mesh position={[0, 0, 0.001]} receiveShadow>
         <boxGeometry args={[0.17, 0.22, 0.002]} />
         <meshStandardMaterial color="#d9cfb2" roughness={0.9} />
       </mesh>
-      <mesh position={[0, 0, 0.0022]}>
-        <planeGeometry args={[0.17, 0.22]} />
-        <meshStandardMaterial map={map} roughness={0.9} />
+      <mesh geometry={sheet} position={[0, 0, 0.0024]} castShadow receiveShadow>
+        <meshStandardMaterial
+          map={map}
+          roughness={0.9}
+          side={THREE.DoubleSide}
+        />
       </mesh>
-      <mesh position={[0, 0.118, 0.006]}>
+      <Scatter at={RINGS}>
+        <torusGeometry args={[0.0042, 0.0007, 8, 20]} />
+        <meshStandardMaterial
+          color="#c9cbd0"
+          metalness={0.4}
+          roughness={0.35}
+        />
+      </Scatter>
+      <mesh position={[0, 0.119, 0.006]}>
         <sphereGeometry args={[0.004, 16, 12]} />
+        <meshStandardMaterial color="#8d8f93" metalness={1} roughness={0.35} />
+      </mesh>
+    </group>
+  );
+};
+
+/* ---------- Duvar saati: gerçek saati gösterir ---------- */
+const CLOCK_R = 0.09;
+const clockRim = () =>
+  new THREE.LatheGeometry(
+    [
+      [CLOCK_R, 0],
+      [CLOCK_R, 0.01],
+      [0.0885, 0.016],
+      [0.0845, 0.0185],
+      [0.081, 0.017],
+      [0.0795, 0.0125],
+      [0.079, 0.007],
+    ].map(([r, y]) => new THREE.Vector2(r, y)),
+    96,
+  ).rotateX(Math.PI / 2);
+
+// İbre: kadran merkezinden yukarı uzanan ince levha, arkaya doğru kısa kuyruk
+const HANDS: {
+  w: number;
+  len: number;
+  tail: number;
+  z: number;
+  color: string;
+}[] = [
+  { w: 0.0052, len: 0.042, tail: 0.01, z: 0.0088, color: "#1d1a15" },
+  { w: 0.0036, len: 0.062, tail: 0.012, z: 0.0102, color: "#1d1a15" },
+  { w: 0.0012, len: 0.066, tail: 0.018, z: 0.0116, color: "#c0392b" },
+];
+
+export const Clock: FC<{ position: [number, number, number] }> = ({
+  position,
+}) => {
+  const face = useMemo(getClock, []);
+  const rim = useMemo(clockRim, []);
+  const hands = useRef<(THREE.Group | null)[]>([]);
+  useFrame(() => {
+    const d = new Date();
+    const m = d.getMinutes() + d.getSeconds() / 60;
+    // saniye ibresi atlayarak ilerler: her saniyenin ilk 80 ms'inde bir adım
+    const s = d.getSeconds() - 1 + Math.min(1, d.getMilliseconds() / 80);
+    [((d.getHours() % 12) + m / 60) / 12, m / 60, s / 60].forEach((turn, i) => {
+      const g = hands.current[i];
+      if (g) g.rotation.z = -turn * Math.PI * 2;
+    });
+  });
+  return (
+    <group position={position}>
+      <mesh geometry={rim}>
+        <meshPhysicalMaterial
+          color="#7a2e26"
+          roughness={0.35}
+          clearcoat={0.6}
+        />
+      </mesh>
+      <mesh position={[0, 0, 0.0072]}>
+        <circleGeometry args={[0.08, 64]} />
+        <meshStandardMaterial map={face} roughness={0.6} />
+      </mesh>
+      {HANDS.map((h, i) => (
+        <group key={i} ref={(g) => void (hands.current[i] = g)}>
+          <mesh position={[0, (h.len - h.tail) / 2, h.z]}>
+            <boxGeometry args={[h.w, h.len + h.tail, 0.0008]} />
+            <meshStandardMaterial color={h.color} roughness={0.5} />
+          </mesh>
+        </group>
+      ))}
+      <mesh position={[0, 0, 0.0122]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.0034, 0.0034, 0.0022, 20]} />
         <meshStandardMaterial color="#8d8f93" metalness={1} roughness={0.35} />
       </mesh>
     </group>
@@ -254,5 +363,28 @@ export const Outlet: FC<{ position: [number, number, number] }> = ({
         </mesh>
       )),
     )}
+    {/* ortadaki vida */}
+    <mesh position={[0, 0, 0.0042]} rotation={[Math.PI / 2, 0, 0]}>
+      <cylinderGeometry args={[0.0034, 0.0034, 0.0014, 20]} />
+      <meshStandardMaterial color="#b9bcc1" metalness={0.35} roughness={0.35} />
+    </mesh>
+    <mesh position={[0, 0, 0.00495]} rotation={[0, 0, 0.5]}>
+      <planeGeometry args={[0.0056, 0.0009]} />
+      <meshBasicMaterial color="#222" />
+    </mesh>
+    {/* alt yuvaya takılı fiş; kablosu alttan çıkar */}
+    <RoundedBox
+      args={[0.022, 0.021, 0.017]}
+      radius={0.0035}
+      smoothness={3}
+      position={[0, -0.024, 0.0128]}
+      castShadow
+    >
+      <meshStandardMaterial color="#1b1b1b" roughness={0.6} />
+    </RoundedBox>
+    <mesh position={[0, -0.0375, 0.0075]}>
+      <cylinderGeometry args={[0.0042, 0.003, 0.012, 16]} />
+      <meshStandardMaterial color="#1b1b1b" roughness={0.6} />
+    </mesh>
   </group>
 );

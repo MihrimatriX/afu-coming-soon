@@ -6,7 +6,8 @@ import { useFrame } from "@react-three/fiber";
 import { RoundedBox } from "@react-three/drei";
 import { CrtScreen, type ScreenLink, type ScreenText } from "./crt-screen";
 import { playKnob, playPower } from "./sfx";
-import { getGrain, getPlate } from "./textures";
+import { place, Scatter } from "./scatter";
+import { getControlPrint, getGrain, getModelPrint, getPlate } from "./textures";
 
 // Ölçüler metre. Monitörün ön plakasının önü z≈0, gövde arkaya (-z) doğru uzanır.
 const W = 0.4;
@@ -117,6 +118,48 @@ const SCALE = 1.6;
 const BRIGHT = [0.55, 0.78, 1, 1.25, 1.55];
 const CONTRAST = [0.8, 0.9, 1, 1.15, 1.3];
 
+// Tırtıklı düğme gövdesi: yan yüzün yarıçapı dalgalanır
+const KNOB = new THREE.CylinderGeometry(0.0104, 0.0116, 0.009, 256, 1);
+{
+  const p = KNOB.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const r = Math.hypot(p.getX(i), p.getZ(i));
+    if (r < 0.001) continue;
+    const k = 1 + 0.014 * Math.cos(32 * Math.atan2(p.getZ(i), p.getX(i)));
+    p.setX(i, p.getX(i) * k);
+    p.setZ(i, p.getZ(i) * k);
+  }
+  KNOB.computeVertexNormals();
+}
+
+// Hoparlör ızgarası: gerçekten delik, arkasında karanlık boşluk
+const GRILLE = (() => {
+  const s = roundedRect(new THREE.Shape(), 0.15, 0.022, 0.003);
+  for (let i = 0; i < 30; i++) {
+    const x = (i - 14.5) * 0.0047;
+    const [w, h] = [0.0011, 0.0072];
+    const p = new THREE.Path();
+    p.moveTo(x - w, -h);
+    p.lineTo(x - w, h);
+    p.absarc(x, h, w, Math.PI, 0, true);
+    p.lineTo(x + w, -h);
+    p.absarc(x, -h, w, 0, -Math.PI, true);
+    s.holes.push(p);
+  }
+  return new THREE.ExtrudeGeometry(s, {
+    depth: 0.0014,
+    bevelEnabled: true,
+    bevelThickness: 0.0003,
+    bevelSize: 0.0003,
+    bevelSegments: 2,
+    curveSegments: 5,
+  });
+})();
+
+const VENTS = Array.from({ length: 19 }, (_, i) =>
+  place([(i - 9) * 0.0125, (H - 0.03) / 2 - 0.004 + 0.0006, -0.13]),
+);
+
 // Ayar düğmesi: tıklayınca bir kademe döner, gösterge çizgisi yönü belli eder
 const Knob: FC<{ x: number; level: number; onClick: () => void }> = ({
   x,
@@ -139,8 +182,7 @@ const Knob: FC<{ x: number; level: number; onClick: () => void }> = ({
         onClick();
       }}
     >
-      <mesh rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.0105, 0.0118, 0.009, 40]} />
+      <mesh geometry={KNOB} rotation={[Math.PI / 2, 0, 0]}>
         <meshPhysicalMaterial
           color="#efe8d4"
           roughness={0.35}
@@ -201,6 +243,8 @@ export const Monitor: FC<Props> = ({ links, text, position }) => {
         Math.min(1, dt * 8);
   });
   const plate = useMemo(() => getPlate("AFU-80"), []);
+  const controls = useMemo(getControlPrint, []);
+  const model = useMemo(getModelPrint, []);
 
   const plateGeo = useMemo(() => {
     const s = roundedRect(new THREE.Shape(), W, H, 0.034);
@@ -288,20 +332,26 @@ export const Monitor: FC<Props> = ({ links, text, position }) => {
       </RoundedBox>
 
       {/* üstteki havalandırma yarıkları */}
-      {Array.from({ length: 19 }, (_, i) => (
-        <mesh
-          key={i}
-          position={[(i - 9) * 0.0125, (H - 0.03) / 2 - 0.004 + 0.0006, -0.13]}
-          userData={{ noShadow: true }}
-        >
-          <boxGeometry args={[0.0032, 0.0012, 0.09]} />
-          <meshStandardMaterial color="#5c5644" roughness={0.9} />
-        </mesh>
-      ))}
+      <Scatter at={VENTS}>
+        <boxGeometry args={[0.0032, 0.0012, 0.09]} />
+        <meshStandardMaterial color="#5c5644" roughness={0.9} />
+      </Scatter>
 
-      {/* çene: marka plakası, ızgara, düğmeler, güç tuşu ve LED */}
+      {/* çene: metal çerçeveli marka plakası, ızgara, düğmeler, güç tuşu ve LED */}
+      <RoundedBox
+        args={[0.067, 0.019, 0.0024]}
+        radius={0.001}
+        smoothness={2}
+        position={[-0.14, -0.142, BEVEL + 0.0003]}
+      >
+        <meshStandardMaterial
+          color="#cfccc0"
+          metalness={0.35}
+          roughness={0.4}
+        />
+      </RoundedBox>
       <mesh
-        position={[-0.14, -0.142, BEVEL + 0.0004]}
+        position={[-0.14, -0.142, BEVEL + 0.0016]}
         userData={{ noShadow: true }}
       >
         <planeGeometry args={[0.064, 0.016]} />
@@ -312,16 +362,30 @@ export const Monitor: FC<Props> = ({ links, text, position }) => {
           polygonOffsetFactor={-2}
         />
       </mesh>
-      {Array.from({ length: 30 }, (_, i) => (
-        <mesh
-          key={i}
-          position={[-0.09 + i * 0.0048, -0.142, BEVEL - 0.0008]}
-          userData={{ noShadow: true }}
-        >
-          <boxGeometry args={[0.0018, 0.014, 0.002]} />
-          <meshStandardMaterial color="#8a8269" roughness={0.9} />
-        </mesh>
-      ))}
+      <mesh
+        position={[-0.0245, -0.142, BEVEL + 0.0002]}
+        userData={{ noShadow: true }}
+      >
+        <planeGeometry args={[0.144, 0.018]} />
+        <meshBasicMaterial color="#0b0a08" />
+      </mesh>
+      <mesh geometry={GRILLE} position={[-0.0245, -0.142, BEVEL + 0.0003]}>
+        <meshPhysicalMaterial color="#cdc4ab" {...plastic} />
+      </mesh>
+      {/* alt kenardaki model yazısı */}
+      <mesh
+        position={[-0.0245, -0.1655, BEVEL + 0.0002]}
+        userData={{ noShadow: true }}
+        raycast={() => null}
+      >
+        <planeGeometry args={[0.16, 0.005]} />
+        <meshStandardMaterial
+          map={model}
+          transparent
+          depthWrite={false}
+          roughness={0.8}
+        />
+      </mesh>
       {/* düğmelerin oturduğu çukur panel */}
       <RoundedBox
         args={[0.118, 0.036, 0.004]}
@@ -331,6 +395,20 @@ export const Monitor: FC<Props> = ({ links, text, position }) => {
       >
         <meshStandardMaterial color="#b9b097" roughness={0.7} />
       </RoundedBox>
+      {/* kademe çizgileri ve simgeler */}
+      <mesh
+        position={[0.118, -0.142, BEVEL + 0.0022]}
+        userData={{ noShadow: true }}
+        raycast={() => null}
+      >
+        <planeGeometry args={[0.118, 0.036]} />
+        <meshStandardMaterial
+          map={controls}
+          transparent
+          depthWrite={false}
+          roughness={0.8}
+        />
+      </mesh>
       <Knob
         x={0.087}
         level={knobs[0]}

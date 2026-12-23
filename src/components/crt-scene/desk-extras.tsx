@@ -1,0 +1,191 @@
+"use client";
+
+import { useLayoutEffect, useMemo, useRef, type FC } from "react";
+import * as THREE from "three";
+import { useFrame, useThree } from "@react-three/fiber";
+import { RoundedBox } from "@react-three/drei";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { place, Scatter } from "./scatter";
+import {
+  CALC,
+  CALC_KEYS,
+  getCalcFace,
+  getCalcLegends,
+  getEraser,
+  getPuff,
+} from "./textures";
+
+/* ---------- Hesap makinesi: güneş pilli, LCD'li ---------- */
+export const Calculator: FC = () => {
+  const face = useMemo(getCalcFace, []);
+  const legends = useMemo(getCalcLegends, []);
+  const key = useMemo(
+    () => new RoundedBoxGeometry(0.0118, 0.004, 0.0096, 3, 0.0013),
+    [],
+  );
+  const [at, colors] = useMemo(
+    () => [
+      CALC_KEYS.map((k) => place([k.x, 0.0102, k.z])),
+      CALC_KEYS.map((k) => k.color),
+    ],
+    [],
+  );
+  return (
+    <>
+      <RoundedBox
+        args={[CALC.w, 0.01, CALC.d]}
+        radius={0.003}
+        smoothness={3}
+        position={[0, 0.005, 0]}
+      >
+        <meshPhysicalMaterial
+          color="#26272b"
+          roughness={0.45}
+          clearcoat={0.3}
+        />
+      </RoundedBox>
+      <mesh
+        position={[0, 0.0101, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        userData={{ noShadow: true }}
+      >
+        <planeGeometry args={[CALC.w - 0.006, CALC.d - 0.006]} />
+        <meshStandardMaterial map={face} roughness={0.35} />
+      </mesh>
+      <Scatter at={at} colors={colors} shadow>
+        <primitive object={key} attach="geometry" />
+        <meshStandardMaterial roughness={0.5} />
+      </Scatter>
+      <mesh
+        position={[0, 0.01225, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        userData={{ noShadow: true }}
+        raycast={() => null}
+      >
+        <planeGeometry args={[CALC.w, CALC.d]} />
+        <meshStandardMaterial
+          map={legends}
+          transparent
+          depthWrite={false}
+          roughness={0.8}
+        />
+      </mesh>
+    </>
+  );
+};
+
+/* ---------- Silgi: karton kılıflı, köşesi kullanılmış ---------- */
+export const Eraser: FC = () => {
+  const sleeve = useMemo(getEraser, []);
+  return (
+    <>
+      <RoundedBox
+        args={[0.044, 0.0108, 0.019]}
+        radius={0.0028}
+        smoothness={4}
+        position={[0, 0.0056, 0]}
+      >
+        <meshStandardMaterial color="#ece7dc" roughness={0.9} />
+      </RoundedBox>
+      <mesh position={[-0.006, 0.0058, 0]}>
+        <boxGeometry args={[0.027, 0.0116, 0.0198]} />
+        <meshStandardMaterial map={sleeve} roughness={0.75} />
+      </mesh>
+    </>
+  );
+};
+
+/* ---------- Ataş: tek telden üç kıvrım ---------- */
+const clipGeometry = () => {
+  const pts: THREE.Vector3[] = [];
+  const line = (x: number, z: number) =>
+    pts.push(new THREE.Vector3(x, 0.0006, z));
+  // merkez (cx, cz), yarıçap r, a0'dan a1'e yay
+  const arc = (cx: number, cz: number, r: number, a0: number, a1: number) => {
+    for (let i = 0; i <= 8; i++) {
+      const a = a0 + ((a1 - a0) * i) / 8;
+      line(cx + Math.cos(a) * r, cz + Math.sin(a) * r);
+    }
+  };
+  const H = Math.PI / 2;
+  line(0.004, 0.0036);
+  line(-0.004, 0.0036);
+  arc(-0.0129, 0, 0.0036, H, 3 * H);
+  line(0, -0.0036);
+  arc(0.0129, -0.0006, 0.003, -H, H);
+  line(0, 0.0024);
+  arc(-0.0095, 0.0002, 0.0022, H, 3 * H);
+  line(-0.002, -0.002);
+  line(0.006, -0.002);
+  return new THREE.TubeGeometry(
+    new THREE.CatmullRomCurve3(pts, false, "centripetal"),
+    140,
+    0.00055,
+    6,
+  );
+};
+
+export const PaperClip: FC<{ color?: string }> = ({ color = "#c3c6cb" }) => {
+  const geo = useMemo(clipGeometry, []);
+  return (
+    <mesh geometry={geo}>
+      <meshStandardMaterial color={color} metalness={1} roughness={0.28} />
+    </mesh>
+  );
+};
+
+/* ---------- Havada asılı tozlar: lambanın ışığında yavaşça süzülür ---------- */
+const MOTES = 110;
+// Ayrı katman: yalnızca ana kamera görür. Temas gölgesinin kamerası ve elin ışın testi görmez
+// (Points'in ışın eşiği varsayılan 1 m'dir; her ışını yakalar, el masaya konamazdı).
+const DUST_LAYER = 1;
+
+export const DustMotes: FC = () => {
+  const ref = useRef<THREE.Points>(null);
+  const camera = useThree((s) => s.camera);
+  const puff = useMemo(getPuff, []);
+  const [base, pos] = useMemo(() => {
+    const f = (i: number, k: number) => (((i + 1) * k) % 1) - 0.5; // düşük tutarsızlıklı dağılım
+    const base = Float32Array.from({ length: MOTES * 3 }, (_, n) => {
+      const i = Math.floor(n / 3);
+      return [
+        f(i, 0.7548777) * 1.5,
+        0.36 + f(i, 0.5698403) * 0.66,
+        0.12 + f(i, 0.4301597) * 0.6,
+      ][n % 3];
+    });
+    return [base, base.slice()];
+  }, []);
+  useLayoutEffect(() => {
+    ref.current?.layers.set(DUST_LAYER);
+    camera.layers.enable(DUST_LAYER);
+  }, [camera]);
+  useFrame((state) => {
+    const attr = ref.current?.geometry.attributes.position;
+    if (!attr) return;
+    const t = state.clock.elapsedTime;
+    for (let i = 0; i < MOTES; i++)
+      attr.setXYZ(
+        i,
+        base[i * 3] + Math.sin(t * 0.11 + i) * 0.03,
+        base[i * 3 + 1] + Math.sin(t * 0.17 + i * 1.7) * 0.022,
+        base[i * 3 + 2] + Math.cos(t * 0.09 + i * 2.3) * 0.03,
+      );
+    attr.needsUpdate = true;
+  });
+  return (
+    <points ref={ref} frustumCulled={false}>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[pos, 3]} />
+      </bufferGeometry>
+      <pointsMaterial
+        map={puff}
+        color="#dff5e6"
+        size={0.0034}
+        transparent
+        opacity={0.3}
+        depthWrite={false}
+      />
+    </points>
+  );
+};

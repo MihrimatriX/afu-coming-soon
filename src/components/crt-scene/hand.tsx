@@ -11,6 +11,7 @@ import {
   POINTING,
   THUMB,
 } from "./hand-geometry";
+import { keyOfFace } from "./keycaps";
 import { getPuff } from "./textures";
 import { shock, SHOCK_TIME, stepItems, tagOf, touch } from "./touch";
 import { playZap } from "./sfx";
@@ -365,8 +366,8 @@ export const TouchHand: FC = () => {
         s.tag = tagOf(hit.object);
         s.uvx = hit.uv?.x ?? 0;
         touch.keyIndex =
-          s.tag === "keys" && hit.instanceId !== undefined
-            ? hit.instanceId
+          s.tag === "keys" && hit.faceIndex != null
+            ? keyOfFace(hit.faceIndex)
             : -1;
       } else {
         rc.ray.at(1.2, s.hit);

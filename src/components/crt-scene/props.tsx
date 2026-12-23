@@ -12,15 +12,20 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { useFrame } from "@react-three/fiber";
 import { Decal, RoundedBox } from "@react-three/drei";
-import { buildKeys, KB_W } from "./keyboard-layout";
+import { dipKey, keycapGeometry } from "./keycaps";
+import { KB_W } from "./keyboard-layout";
+import { place, Scatter } from "./scatter";
 import { playKey } from "./sfx";
 import { registerItem, touch } from "./touch";
 import {
   getCassette,
+  getCloth,
+  getCoffee,
   getCover,
   getFloppy,
   getGrain,
-  getLegends,
+  getKeyboardPrint,
+  getKeyFaces,
   getMugLabel,
   getNotepad,
   getPad,
@@ -33,20 +38,58 @@ import {
 type V3 = [number, number, number];
 
 /* ---------- Kablo: noktalardan geçen yumuşak tüp ---------- */
-export const Cable: FC<{ points: V3[]; radius?: number }> = ({
-  points,
-  radius = 0.0018,
-}) => {
-  const geo = useMemo(
-    () =>
-      new THREE.TubeGeometry(
-        new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))),
-        90,
-        radius,
-        8,
-      ),
-    [points, radius],
-  );
+// Telefon kordonu gibi sarmal: taban eğrisinin [from, to] aralığında çevresine dolanır, uçlarda düzelir
+const COIL_R = 0.0034;
+const COIL_TURNS = 62;
+class Coil extends THREE.Curve<THREE.Vector3> {
+  constructor(
+    private base: THREE.Curve<THREE.Vector3>,
+    private from: number,
+    private to: number,
+  ) {
+    super();
+  }
+  getPoint(t: number, out = new THREE.Vector3()) {
+    this.base.getPointAt(t, out);
+    const k = THREE.MathUtils.clamp(
+      (t - this.from) / (this.to - this.from),
+      0,
+      1,
+    );
+    const amp =
+      COIL_R * THREE.MathUtils.smoothstep(Math.min(k, 1 - k), 0, 0.05);
+    if (!amp) return out;
+    const a = k * COIL_TURNS * Math.PI * 2;
+    const dir = this.base.getTangentAt(t);
+    const l = Math.hypot(dir.x, dir.z) || 1;
+    // yan yön masaya paralel; merkez, sarmal masaya gömülmesin diye yarıçap kadar yükselir
+    out.x += (-dir.z / l) * Math.cos(a) * amp;
+    out.z += (dir.x / l) * Math.cos(a) * amp;
+    out.y += amp * (1 + Math.sin(a));
+    return out;
+  }
+  // eşit aralık tablosu sarmalı kaçıracak kadar seyrek; taban eğrisi zaten eşit aralıklı
+  getPointAt(u: number, out?: THREE.Vector3) {
+    return this.getPoint(u, out);
+  }
+  getTangentAt(u: number, out?: THREE.Vector3) {
+    return this.getTangent(u, out);
+  }
+}
+
+export const Cable: FC<{
+  points: V3[];
+  radius?: number;
+  coil?: [from: number, to: number];
+}> = ({ points, radius = 0.0018, coil }) => {
+  const geo = useMemo(() => {
+    const base = new THREE.CatmullRomCurve3(
+      points.map((p) => new THREE.Vector3(...p)),
+    );
+    return coil
+      ? new THREE.TubeGeometry(new Coil(base, ...coil), 1500, radius * 0.75, 6)
+      : new THREE.TubeGeometry(base, 90, radius, 8);
+  }, [points, radius, coil]);
   return (
     <mesh geometry={geo}>
       <meshPhysicalMaterial color="#151515" roughness={0.42} clearcoat={0.3} />
@@ -54,7 +97,7 @@ export const Cable: FC<{ points: V3[]; radius?: number }> = ({
   );
 };
 
-/* ---------- Klavye: 6 sıra, eğimli gövde, tuşlar tek InstancedMesh ---------- */
+/* ---------- Klavye: 6 sıra, eğimli gövde, tuşlar tek geometri (keycaps.ts) ---------- */
 // KeyboardEvent.key → tuş etiketi (özel tuşlar); tek karakterler zaten büyük harf etiketiyle eşleşir
 const KEY_NAMES: Record<string, string> = {
   " ": "",
@@ -68,28 +111,49 @@ const KEY_NAMES: Record<string, string> = {
   Alt: "ALT",
   Shift: "SHIFT",
 };
-export const Keyboard: FC<{ position: V3 }> = ({ position }) => {
-  const { keys, depth } = useMemo(buildKeys, []);
-  const legends = useMemo(getLegends, []);
-  const grain = useMemo(getGrain, []);
-  const geo = useMemo(() => new RoundedBoxGeometry(1, 1, 1, 3, 0.22), []);
-  const ref = useRef<THREE.InstancedMesh>(null);
-  const dummy = useMemo(() => new THREE.Object3D(), []);
+// Durum ışıkları: [x, ad]. CAPS gerçek Caps Lock'u izler
+const LEDS: [x: number, name: string][] = [
+  [0.0949, "NUM"],
+  [0.1191, "CAPS"],
+  [0.1434, "SCRL"],
+];
 
-  useLayoutEffect(() => {
-    const m = ref.current;
-    if (!m) return;
-    const c = new THREE.Color();
-    keys.forEach((k, i) => {
-      dummy.position.set(k.x, 0.0148, k.z - depth / 2);
-      dummy.scale.set(k.w - 0.0024, 0.009, k.d - 0.0024);
-      dummy.updateMatrix();
-      m.setMatrixAt(i, dummy.matrix);
-      m.setColorAt(i, c.set(k.dark ? "#8d8779" : "#ebe4cf"));
-    });
-    m.instanceMatrix.needsUpdate = true;
-    if (m.instanceColor) m.instanceColor.needsUpdate = true;
-  }, [keys, depth, dummy]);
+const KeyboardLeds: FC<{ z: number; y: number }> = ({ z, y }) => {
+  const caps = useRef<THREE.MeshStandardMaterial>(null);
+  useEffect(() => {
+    const sync = (e: KeyboardEvent) => {
+      if (caps.current)
+        caps.current.emissiveIntensity = e.getModifierState("CapsLock")
+          ? 3
+          : 0.05;
+    };
+    window.addEventListener("keydown", sync);
+    window.addEventListener("keyup", sync);
+    return () => {
+      window.removeEventListener("keydown", sync);
+      window.removeEventListener("keyup", sync);
+    };
+  }, []);
+  return LEDS.map(([x, name]) => (
+    <mesh key={name} position={[x, y, z]} userData={{ noShadow: true }}>
+      <boxGeometry args={[0.0042, 0.0008, 0.0022]} />
+      <meshStandardMaterial
+        ref={name === "CAPS" ? caps : undefined}
+        color="#1c5c34"
+        emissive="#4ade80"
+        emissiveIntensity={name === "NUM" ? 3 : 0.05}
+        toneMapped={false}
+      />
+    </mesh>
+  ));
+};
+
+export const Keyboard: FC<{ position: V3 }> = ({ position }) => {
+  const { geo, keys, depth, rest } = useMemo(keycapGeometry, []);
+  const faces = useMemo(getKeyFaces, []);
+  const print = useMemo(getKeyboardPrint, []);
+  const grain = useMemo(getGrain, []);
+  useEffect(() => () => geo.dispose(), [geo]);
 
   // tuşlar basılınca 3.5 mm iner: hem elle hem gerçek klavyeyle
   const press = useRef<number[]>([]);
@@ -123,9 +187,6 @@ export const Keyboard: FC<{ position: V3 }> = ({ position }) => {
   }, [keys]);
 
   useFrame((_, dt) => {
-    const m = ref.current;
-    if (!m) return;
-    let changed = false;
     keys.forEach((k, i) => {
       const touched =
         touch.down && touch.visible && touch.keyIndex === i ? 1 : 0;
@@ -142,13 +203,8 @@ export const Keyboard: FC<{ position: V3 }> = ({ position }) => {
           ? target
           : cur + (target - cur) * Math.min(1, dt * 32);
       press.current[i] = next;
-      dummy.position.set(k.x, 0.0148 - next * 0.0035, k.z - depth / 2);
-      dummy.scale.set(k.w - 0.0024, 0.009, k.d - 0.0024);
-      dummy.updateMatrix();
-      m.setMatrixAt(i, dummy.matrix);
-      changed = true;
+      dipKey(geo, rest, i, next * 0.0035);
     });
-    if (changed) m.instanceMatrix.needsUpdate = true;
   });
 
   const bw = KB_W + 0.034;
@@ -172,33 +228,36 @@ export const Keyboard: FC<{ position: V3 }> = ({ position }) => {
       {/* tuşların oturduğu çukur tabla */}
       <mesh position={[0, 0.0111, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[KB_W + 0.006, depth + 0.006]} />
-        <meshStandardMaterial color="#b3aa93" roughness={0.7} />
+        <meshStandardMaterial color="#4a4538" roughness={0.8} />
       </mesh>
-      <instancedMesh
-        ref={ref}
-        args={[geo, undefined, keys.length]}
+      <mesh
+        geometry={geo}
+        position={[0, 0.0105, 0]}
         userData={{ touch: "keys" }}
       >
         <meshPhysicalMaterial
+          map={faces}
           roughness={0.42}
           clearcoat={0.15}
           clearcoatRoughness={0.4}
         />
-      </instancedMesh>
+      </mesh>
+      {/* ön kenar: marka, ışık adları ve durum ışıkları */}
       <mesh
-        position={[0, 0.0195, 0]}
+        position={[0, 0.0112, depth / 2 + 0.0068]}
         rotation={[-Math.PI / 2, 0, 0]}
         userData={{ noShadow: true }}
         raycast={() => null}
       >
-        <planeGeometry args={[KB_W, depth]} />
+        <planeGeometry args={[KB_W, 0.0109]} />
         <meshStandardMaterial
-          map={legends}
+          map={print}
           transparent
           depthWrite={false}
-          roughness={1}
+          roughness={0.8}
         />
       </mesh>
+      <KeyboardLeds y={0.0112} z={depth / 2 + 0.0066} />
       {/* kauçuk ayaklar */}
       {[-1, 1].map((s) => (
         <mesh key={s} position={[s * (bw / 2 - 0.02), -0.012, bd / 2 - 0.028]}>
@@ -271,15 +330,35 @@ export const MouseAndPad: FC<{ position: V3 }> = ({ position }) => {
             <meshStandardMaterial color="#5a5446" roughness={0.8} />
           </mesh>
         ))}
+        {/* gövdenin oturduğu koyu taban ve kablonun giriş körüğü */}
+        <mesh position={[0, 0.0012, 0]} scale={[RX * 1.015, 1, RZ * 1.012]}>
+          <cylinderGeometry args={[1, 1, 0.0024, 64]} />
+          <meshStandardMaterial color="#8f8773" roughness={0.7} />
+        </mesh>
+        {[0, 1, 2, 3].map((i) => (
+          <mesh
+            key={i}
+            position={[0, 0.0042, -0.0385 - i * 0.0026]}
+            rotation={[Math.PI / 2, 0, 0]}
+          >
+            <cylinderGeometry
+              args={[0.0031 - i * 0.0003, 0.0031 - i * 0.0003, 0.0018, 16]}
+            />
+            <meshStandardMaterial color="#1b1b1b" roughness={0.7} />
+          </mesh>
+        ))}
       </group>
     </group>
   );
 };
 
 /* ---------- Kupa: döner (lathe) gövde, kahve, kulp, yazı ve buhar ---------- */
+const PUFFS = 6;
+
 export const Mug: FC = () => {
   const label = useMemo(getMugLabel, []);
   const puff = useMemo(getPuff, []);
+  const coffee = useMemo(getCoffee, []);
   const body = useMemo(() => {
     const pts = [
       [0, 0],
@@ -305,15 +384,17 @@ export const Mug: FC = () => {
     const t = state.clock.elapsedTime;
     puffs.current.forEach((m, i) => {
       if (!m) return;
-      const ph = (t * 0.22 + i / 3) % 1;
+      // ince, uzun tutamlar üst üste biner: tek tek leke gibi değil, kıvrılan bir buhar gibi görünür
+      const ph = (t * 0.13 + i / PUFFS) % 1;
       m.position.set(
-        Math.sin(ph * 6 + i * 2) * 0.009 + (i - 1) * 0.008,
-        0.098 + ph * 0.1,
+        Math.sin(ph * 5 + i * 0.5 + t * 0.3) * (0.004 + ph * 0.012),
+        0.094 + ph * 0.13,
         0.004,
       );
-      m.scale.set(0.014 + ph * 0.026, 0.026 + ph * 0.06, 1);
+      m.rotation.z = Math.cos(ph * 5 + i * 0.5 + t * 0.3) * -0.35;
+      m.scale.set(0.02 + ph * 0.03, 0.05 + ph * 0.07, 1);
       (m.material as THREE.MeshBasicMaterial).opacity =
-        Math.sin(ph * Math.PI) * 0.16;
+        Math.sin(ph * Math.PI) * (1 - ph * 0.6) * 0.09;
     });
   });
 
@@ -349,7 +430,7 @@ export const Mug: FC = () => {
       >
         <circleGeometry args={[0.0342, 48]} />
         <meshPhysicalMaterial
-          color="#1c0e07"
+          map={coffee}
           roughness={0.12}
           clearcoat={1}
           clearcoatRoughness={0.05}
@@ -369,7 +450,7 @@ export const Mug: FC = () => {
           clearcoatRoughness={0.06}
         />
       </mesh>
-      {[0, 1, 2].map((i) => (
+      {Array.from({ length: PUFFS }, (_, i) => (
         <mesh
           key={i}
           ref={(m) => void (puffs.current[i] = m)}
@@ -399,6 +480,36 @@ type BookProps = {
   topTitle?: string;
 };
 
+// Sırt: yarım silindir; iki uca yakın ikişer kabartma bant (eski cilt)
+const spineGeometry = (T: number, L: number) => {
+  const pts: THREE.Vector2[] = [];
+  const N = 120;
+  for (let i = 0; i <= N; i++) {
+    const y = (i / N - 0.5) * L;
+    let r = T / 2;
+    for (const b of [0.4, 0.455]) {
+      const d = Math.abs(Math.abs(y / L) - b) * L;
+      if (d < 0.0022) r += 0.0009 * Math.cos((d / 0.0022) * (Math.PI / 2));
+    }
+    pts.push(new THREE.Vector2(r, y));
+  }
+  return new THREE.LatheGeometry(pts, 28, -Math.PI / 2, Math.PI);
+};
+
+// Sırt yazısı: düz levha yerine sırtın yuvarlaklığına sarılır
+const spineLabelGeometry = (T: number, L: number) => {
+  const g = new THREE.PlaneGeometry(L * 0.86, T * 0.8, 1, 14);
+  const p = g.attributes.position;
+  const R = T / 2 + 0.0002;
+  for (let i = 0; i < p.count; i++) {
+    const a = p.getY(i) / R;
+    p.setY(i, Math.sin(a) * R);
+    p.setZ(i, (Math.cos(a) - 1) * R);
+  }
+  g.computeVertexNormals();
+  return g;
+};
+
 export const Book: FC<BookProps> = ({
   position,
   rotY = 0,
@@ -413,11 +524,18 @@ export const Book: FC<BookProps> = ({
     () => (topTitle ? getCover(topTitle) : null),
     [topTitle],
   );
+  const cloth = useMemo(getCloth, []);
+  const [spineGeo, labelGeo] = useMemo(
+    () => [spineGeometry(T, L + 0.006), spineLabelGeometry(T, L)],
+    [T, L],
+  );
   const board = {
     color: cover,
-    roughness: 0.62,
+    roughness: 0.66,
     clearcoat: 0.12,
     clearcoatRoughness: 0.5,
+    bumpMap: cloth,
+    bumpScale: 0.5,
   };
   const paper = useMemo(() => {
     const t = pages.clone();
@@ -451,19 +569,20 @@ export const Book: FC<BookProps> = ({
         <boxGeometry args={[L - 0.004, T - 0.006, D - 0.012]} />
         <meshStandardMaterial map={paper} roughness={0.9} />
       </mesh>
-      {/* sırt: yarım silindir */}
+      {/* sırt: bantlı yarım silindir */}
       <mesh
+        geometry={spineGeo}
         position={[0, 0, D / 2 - T / 2 + 0.0005]}
         rotation={[0, 0, Math.PI / 2]}
       >
-        <cylinderGeometry
-          args={[T / 2, T / 2, L + 0.006, 32, 1, false, -Math.PI / 2, Math.PI]}
-        />
         <meshPhysicalMaterial {...board} side={THREE.DoubleSide} />
       </mesh>
       {spineTex && (
-        <mesh position={[0, 0, D / 2 + 0.0006]} userData={{ noShadow: true }}>
-          <planeGeometry args={[L * 0.86, T * 0.7]} />
+        <mesh
+          geometry={labelGeo}
+          position={[0, 0, D / 2 + 0.0008]}
+          userData={{ noShadow: true }}
+        >
           <meshStandardMaterial
             map={spineTex}
             transparent
@@ -571,7 +690,7 @@ export const Shelf: FC<{ position: V3 }> = ({ position: [x0, y0, z0] }) => {
   );
 };
 
-/* ---------- Saksıda kaktüs: pişmiş toprak saksı, kaburgalı gövde, yavru ve çiçek ---------- */
+/* ---------- Saksıda kaktüs: pişmiş toprak saksı, kaburgalı gövde, dikenler, yavru ve çiçek ---------- */
 // Dikine uzatılmış küre; kaburgalar yarıçapı açıya göre dalgalandırarak verilir
 const ribbed = (r: number, h: number, ribs: number) => {
   const g = new THREE.SphereGeometry(1, 64, 40);
@@ -585,7 +704,90 @@ const ribbed = (r: number, h: number, ribs: number) => {
   return g;
 };
 
+// Dikenler: her kaburganın sırtında, her göbekten dışa doğru üçer tane
+const spines = (
+  r: number,
+  h: number,
+  ribs: number,
+  rows: number,
+  base: THREE.Matrix4,
+) => {
+  const out: THREE.Matrix4[] = [];
+  const up = new THREE.Vector3(0, 1, 0);
+  const n = new THREE.Vector3();
+  const q = new THREE.Quaternion();
+  for (let i = 0; i < ribs; i++) {
+    const a = (i / ribs) * Math.PI * 2;
+    for (let j = 0; j < rows; j++) {
+      const lat = -0.75 + (j / (rows - 1)) * 2.05; // tabana yakından tepeye
+      const c = Math.cos(lat);
+      const p: V3 = [
+        Math.cos(a) * c * r * 1.08,
+        Math.sin(lat) * h,
+        Math.sin(a) * c * r * 1.08,
+      ];
+      for (let k = -1; k <= 1; k++) {
+        n.set(
+          Math.cos(a + k * 0.55) * c,
+          Math.sin(lat) * 0.6 + (k ? 0.1 : 0.5),
+          Math.sin(a + k * 0.55) * c,
+        ).normalize();
+        q.setFromUnitVectors(up, n);
+        const len = k ? 0.7 : 1;
+        // koni ortasından konumlanır: tabanı yüzeyde kalsın diye boyunun yarısı kadar dışarı
+        const m = place(
+          [
+            p[0] + n.x * 0.0022 * len,
+            p[1] + n.y * 0.0022 * len,
+            p[2] + n.z * 0.0022 * len,
+          ],
+          q,
+          [1, len, 1],
+        );
+        out.push(m.premultiply(base));
+      }
+    }
+  }
+  return out;
+};
+
+const PUP_POS: V3 = [0.019, 0.07, 0.012];
+const PUP_ROT: V3 = [0.3, 0, -0.5];
+
 export const Cactus: FC<{ position: V3 }> = ({ position }) => {
+  const grain = useMemo(getGrain, []);
+  const [thorns, stones] = useMemo(() => {
+    const pup = new THREE.Matrix4()
+      .makeRotationFromEuler(new THREE.Euler(...PUP_ROT))
+      .setPosition(...PUP_POS);
+    const thorns = [
+      ...spines(
+        0.022,
+        0.05,
+        11,
+        11,
+        new THREE.Matrix4().setPosition(0, 0.105, 0),
+      ),
+      ...spines(0.011, 0.018, 8, 5, pup),
+    ];
+    // toprağın üstünde küçük taşlar; altın açıyla dağılır, her açılışta aynı
+    const stones = Array.from({ length: 70 }, (_, i) => {
+      const d = 0.0315 * Math.sqrt((i + 0.5) / 70);
+      const a = i * 2.39996;
+      const s = 0.0011 + ((i * 7) % 5) * 0.00032;
+      return place(
+        [Math.cos(a) * d, 0.0634, Math.sin(a) * d],
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(i, i * 2, i * 3)),
+        [s, s * 0.8, s * 1.2],
+      );
+    });
+    return [thorns, stones];
+  }, []);
+  const stoneColors = useMemo(
+    () =>
+      stones.map((_, i) => ["#6d6255", "#8d8272", "#4b4035", "#a39884"][i % 4]),
+    [stones],
+  );
   const [pot, body, pup] = useMemo(() => {
     const pot = new THREE.LatheGeometry(
       [
@@ -607,8 +809,21 @@ export const Cactus: FC<{ position: V3 }> = ({ position }) => {
   return (
     <group position={position}>
       <mesh geometry={pot}>
-        <meshStandardMaterial color="#b0603a" roughness={0.85} />
+        <meshStandardMaterial
+          color="#b0603a"
+          roughness={0.85}
+          bumpMap={grain}
+          bumpScale={1}
+        />
       </mesh>
+      <Scatter at={thorns}>
+        <coneGeometry args={[0.00028, 0.0044, 4, 1, true]} />
+        <meshStandardMaterial color="#efe6c6" roughness={0.6} />
+      </Scatter>
+      <Scatter at={stones} colors={stoneColors}>
+        <icosahedronGeometry args={[1, 0]} />
+        <meshStandardMaterial roughness={0.9} flatShading />
+      </Scatter>
       <mesh position={[0, 0.063, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[0.0335, 40]} />
         <meshStandardMaterial color="#2a1d14" roughness={1} />
@@ -616,11 +831,7 @@ export const Cactus: FC<{ position: V3 }> = ({ position }) => {
       <mesh geometry={body} position={[0, 0.105, 0]}>
         <meshStandardMaterial {...green} />
       </mesh>
-      <mesh
-        geometry={pup}
-        position={[0.019, 0.07, 0.012]}
-        rotation={[0.3, 0, -0.5]}
-      >
+      <mesh geometry={pup} position={PUP_POS} rotation={PUP_ROT}>
         <meshStandardMaterial {...green} />
       </mesh>
       {/* tepedeki çiçek: taç yapraklar */}
@@ -717,9 +928,31 @@ export const Rubik: FC = () => {
 };
 
 /* ---------- Defter (kâğıt yığını, çizgili, el yazılı) ve kalem ---------- */
+// Kâğıt: sağ alt köşesi hafifçe kalkmış. Eğim kameranın bakış açısından (~22°) az kalmalı;
+// yoksa kâğıdın karanlık altı ince bir çizgi olarak görünür
+const curledSheet = (w: number, d: number) => {
+  const g = new THREE.PlaneGeometry(w, d, 20, 28).rotateX(-Math.PI / 2);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const k = Math.max(
+      0,
+      (p.getX(i) / (w / 2) + p.getZ(i) / (d / 2) - 1.1) / 0.9,
+    );
+    p.setXYZ(
+      i,
+      p.getX(i) - k * k * 0.004,
+      k * k * 0.008,
+      p.getZ(i) - k * k * 0.004,
+    );
+  }
+  g.computeVertexNormals();
+  return g;
+};
+
 export const Notepad: FC = () => {
   const top = useMemo(getNotepad, []);
   const pages = useMemo(getPages, []);
+  const sheet = useMemo(() => curledSheet(0.145, 0.2), []);
   return (
     <>
       <mesh position={[0, 0.001, 0]}>
@@ -730,11 +963,33 @@ export const Notepad: FC = () => {
         <boxGeometry args={[0.145, 0.014, 0.2]} />
         <meshStandardMaterial attach="material-0" map={pages} roughness={0.9} />
         <meshStandardMaterial attach="material-1" map={pages} roughness={0.9} />
-        <meshStandardMaterial attach="material-2" map={top} roughness={0.85} />
+        <meshStandardMaterial
+          attach="material-2"
+          color="#d8d0b6"
+          roughness={0.85}
+        />
         <meshStandardMaterial attach="material-3" color="#7d6446" />
         <meshStandardMaterial attach="material-4" map={pages} roughness={0.9} />
         <meshStandardMaterial attach="material-5" map={pages} roughness={0.9} />
       </mesh>
+      <mesh geometry={sheet} position={[0, 0.0163, 0]}>
+        <meshStandardMaterial
+          map={top}
+          roughness={0.85}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+      {/* zımbalar: üst bandı tutan iki tel */}
+      {[-0.045, 0.045].map((x) => (
+        <mesh key={x} position={[x, 0.0168, -0.0945]}>
+          <boxGeometry args={[0.012, 0.0008, 0.0008]} />
+          <meshStandardMaterial
+            color="#b9bcc1"
+            metalness={1}
+            roughness={0.28}
+          />
+        </mesh>
+      ))}
     </>
   );
 };

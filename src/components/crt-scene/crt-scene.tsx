@@ -43,11 +43,20 @@ import {
   Shelf,
   Strip,
 } from "./props";
+import { Calculator, DustMotes, Eraser, PaperClip } from "./desk-extras";
 import * as tex from "./textures";
 import { crt, shock, SHOCK_TIME } from "./touch";
 import { EnvLights } from "./env-lights";
 import { loadLtc } from "./ltc";
-import { Calendar, Desk, Fluorescent, Outlet, Wall, WALL_Z } from "./room";
+import {
+  Calendar,
+  Clock,
+  Desk,
+  Fluorescent,
+  Outlet,
+  Wall,
+  WALL_Z,
+} from "./room";
 
 // ekran ışığının (RectAreaLight) LTC tabloları: paket çalışır çalışmaz indirmeye başla
 const ltcReady = loadLtc();
@@ -75,7 +84,16 @@ const TEXTURES = [
   tex.getPages,
   tex.getPad,
   tex.getNotepad,
-  tex.getLegends,
+  tex.getKeyFaces,
+  tex.getKeyboardPrint,
+  tex.getControlPrint,
+  tex.getModelPrint,
+  tex.getClock,
+  tex.getCalcFace,
+  tex.getCalcLegends,
+  tex.getEraser,
+  tex.getCoffee,
+  tex.getCloth,
   tex.getPuff,
   tex.getMugLabel,
   tex.getCassette,
@@ -220,6 +238,7 @@ const ClearContactShadows: FC = () => {
   return null;
 };
 
+const KEYBOARD_COIL: [number, number] = [0.09, 0.62];
 const KEYBOARD_CABLE: [number, number, number][] = [
   [0, 0.01, 0.05],
   [0.03, 0.004, -0.05],
@@ -283,8 +302,11 @@ const Scene: FC<{
       <Calendar />
       <Outlet position={[0.62, 0.23, WALL_Z + 0.005]} />
 
+      <DustMotes />
+
       <Shadowed>
         <Desk />
+        <Clock position={[0.645, 0.475, WALL_Z]} />
         <Monitor links={links} text={text} position={[0, 0.336, -0.07]} />
         <Keyboard position={[0, 0.0185, 0.13]} />
         <MouseAndPad position={[0.27, 0, 0.11]} />
@@ -336,8 +358,41 @@ const Scene: FC<{
         <Pushable x={0.32} z={-0.005} rot={0.3} r={0.055} h={0.009} mass={0.5}>
           <Cassette />
         </Pushable>
+        <Pushable x={-0.525} z={0.03} rot={0.22} r={0.055} h={0.014} mass={0.9}>
+          <Calculator />
+        </Pushable>
+        <Pushable
+          x={-0.215}
+          z={0.155}
+          rot={-0.5}
+          r={0.018}
+          h={0.012}
+          mass={0.3}
+        >
+          <Eraser />
+        </Pushable>
+        <Pushable
+          x={-0.375}
+          z={-0.085}
+          rot={0.7}
+          r={0.014}
+          h={0.003}
+          mass={0.2}
+        >
+          <PaperClip />
+        </Pushable>
+        <Pushable
+          x={-0.415}
+          z={-0.12}
+          rot={-0.4}
+          r={0.014}
+          h={0.003}
+          mass={0.2}
+        >
+          <PaperClip color="#c8452f" />
+        </Pushable>
         <Strip position={[0.46, 0, -0.5]} rotY={-0.06} />
-        <Cable points={KEYBOARD_CABLE} />
+        <Cable points={KEYBOARD_CABLE} coil={KEYBOARD_COIL} />
         <Cable points={MOUSE_CABLE} />
         <Cable points={POWER_CABLE} radius={0.0026} />
         <Cable points={OUTLET_CABLE} radius={0.0026} />
