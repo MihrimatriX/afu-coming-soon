@@ -97,12 +97,34 @@ export const Eraser: FC = () => {
 };
 
 /* ---------- Kalemlik: kurşun kalemler, tükenmez, cetvel, makas ---------- */
-// Eğik duran çubuk: dibi (x, z), yönü (yana, öne) eğim
-const lean = (x: number, z: number, side: number, front: number) =>
-  ({
-    position: [x, 0.006, z],
-    rotation: [front, 0, side],
-  }) as const;
+type Pose = {
+  position: [number, number, number];
+  quaternion: [number, number, number, number];
+};
+// Hesaplanmış duruşlar: her parça tabana basar, ağzın kenarına yaslanır; hiçbiri duvardan
+// geçmez ve birbirine girmez. Kutunun ölçüsü ya da parça boyları değişirse yeniden hesaplanmalı.
+const POSES: Record<"ruler" | "scissors" | "yellow" | "red" | "blue", Pose> = {
+  ruler: {
+    position: [-0.0146, 0.006, -0.0067],
+    quaternion: [0.0118, -0.9244, 0.0773, 0.3733],
+  },
+  scissors: {
+    position: [0.0016, 0.006, -0.0149],
+    quaternion: [0.0254, 0.8964, -0.0804, 0.4352],
+  },
+  yellow: {
+    position: [0.0025, 0.006, 0.0132],
+    quaternion: [0.0664, 0, -0.0542, 0.9963],
+  },
+  red: {
+    position: [-0.0134, 0.006, 0.0013],
+    quaternion: [0.0482, 0, 0.0709, 0.9963],
+  },
+  blue: {
+    position: [-0.0022, 0.006, -0.0029],
+    quaternion: [-0.1299, 0, 0.0033, 0.9915],
+  },
+};
 
 const Stick: FC<{ r: number; len: number; color: string; end: string }> = ({
   r,
@@ -128,24 +150,30 @@ const Stick: FC<{ r: number; len: number; color: string; end: string }> = ({
 
 export const PenCup: FC = () => {
   const ruler = useMemo(getRuler, []);
-  const cup = useMemo(
-    () =>
-      new THREE.LatheGeometry(
-        [
-          [0, 0],
-          [0.031, 0],
-          [0.0325, 0.002],
-          [0.034, 0.09],
-          [0.0348, 0.092],
-          [0.0342, 0.094],
-          [0.0325, 0.093],
-          [0.0312, 0.006],
-          [0, 0.005],
-        ].map(([r, y]) => new THREE.Vector2(r, y)),
-        64,
-      ),
-    [],
-  );
+  const cup = useMemo(() => {
+    // [yarıçap, yükseklik, ışık]: içerisi dibe doğru kararır
+    const pts = [
+      [0, 0, 1],
+      [0.031, 0, 1],
+      [0.0325, 0.002, 1],
+      [0.034, 0.09, 1],
+      [0.0348, 0.092, 1],
+      [0.0342, 0.094, 1],
+      [0.0325, 0.093, 0.75],
+      [0.032, 0.06, 0.22],
+      [0.0312, 0.006, 0.05],
+      [0, 0.005, 0.05],
+    ];
+    const g = new THREE.LatheGeometry(
+      pts.map(([r, y]) => new THREE.Vector2(r, y)),
+      64,
+    );
+    const col = Array.from({ length: 65 }, () =>
+      pts.flatMap(([, , k]) => [k, k, k]),
+    ).flat();
+    g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    return g;
+  }, []);
   return (
     <>
       <mesh geometry={cup}>
@@ -153,6 +181,7 @@ export const PenCup: FC = () => {
           color="#2d5a55"
           roughness={0.35}
           clearcoat={0.5}
+          vertexColors
           side={THREE.DoubleSide}
         />
       </mesh>
@@ -161,23 +190,23 @@ export const PenCup: FC = () => {
         <cylinderGeometry args={[0.0338, 0.0335, 0.012, 64, 1, true]} />
         <meshStandardMaterial color="#e6dfca" roughness={0.5} />
       </mesh>
-      <group {...lean(0.012, 0.004, -0.16, 0.06)}>
+      <group {...POSES.yellow}>
         <Stick r={0.0036} len={0.128} color="#e5b62a" end="#d8737f" />
       </group>
-      <group {...lean(-0.004, 0.014, 0.1, 0.1)}>
+      <group {...POSES.red}>
         <Stick r={0.0036} len={0.112} color="#c0392b" end="#e8e2d2" />
       </group>
-      <group {...lean(0.004, -0.012, -0.05, -0.12)}>
+      <group {...POSES.blue}>
         <Stick r={0.0042} len={0.12} color="#1f4f9a" end="#1f4f9a" />
       </group>
-      <group {...lean(-0.012, -0.004, 0.17, -0.05)}>
+      <group {...POSES.ruler}>
         <mesh position={[0, 0.078, 0]} rotation={[0, 0, Math.PI / 2]}>
-          <boxGeometry args={[0.156, 0.022, 0.0018]} />
+          <boxGeometry args={[0.156, 0.022, 0.0016]} />
           <meshStandardMaterial map={ruler} roughness={0.6} />
         </mesh>
       </group>
       {/* makas: iki halka sap ve ağız */}
-      <group {...lean(0.013, -0.01, -0.24, -0.04)}>
+      <group {...POSES.scissors}>
         <mesh position={[0, 0.055, 0]}>
           <boxGeometry args={[0.009, 0.11, 0.0022]} />
           <meshStandardMaterial
