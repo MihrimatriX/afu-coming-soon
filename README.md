@@ -23,7 +23,7 @@ A modern and interactive "Coming Soon" page featuring retro CRT TV screen effect
 
 - **Framework**: Next.js 16
 - **UI Library**: React 19
-- **Language**: TypeScript 5
+- **Language**: TypeScript 6
 - **Styling**: styled-jsx
 - **3D**: three.js, React Three Fiber
 - **Build Tool**: Turbopack

@@ -25,6 +25,7 @@ import { Icon } from "@/components/icon";
 import { useFluorescentHum } from "@/hooks/use-fluorescent-hum";
 import type { ScreenLink, ScreenText } from "./crt-screen";
 import { TouchHand } from "./hand";
+import { getHand } from "./hand-geometry";
 import { Monitor } from "./monitor";
 import {
   Book,
@@ -43,11 +44,29 @@ import {
   Shelf,
   Strip,
 } from "./props";
+import {
+  Calculator,
+  DustMotes,
+  Eraser,
+  PaperClip,
+  PenCup,
+} from "./desk-extras";
+import { LavaLamp } from "./lava-lamp";
 import * as tex from "./textures";
 import { crt, shock, SHOCK_TIME } from "./touch";
+import { DeskReflection } from "./desk-reflection";
 import { EnvLights } from "./env-lights";
 import { loadLtc } from "./ltc";
-import { Calendar, Desk, Fluorescent, Outlet, Wall, WALL_Z } from "./room";
+import {
+  Calendar,
+  Clock,
+  Desk,
+  Fluorescent,
+  Outlet,
+  Photos,
+  Wall,
+  WALL_Z,
+} from "./room";
 
 // ekran ışığının (RectAreaLight) LTC tabloları: paket çalışır çalışmaz indirmeye başla
 const ltcReady = loadLtc();
@@ -66,7 +85,7 @@ THREE.setConsoleFunction((type, message, ...params) => {
 bootProgress.set({ kernel: true });
 
 // Sahnenin kullandığı bütün dokular; önceden, kareler arasında tek tek üretilir
-const TEXTURES = [
+const TEXTURES: (() => unknown)[] = [
   tex.getWood,
   tex.getWall,
   tex.getCalendar,
@@ -75,8 +94,23 @@ const TEXTURES = [
   tex.getPages,
   tex.getPad,
   tex.getNotepad,
-  tex.getLegends,
+  tex.getKeyFaces,
+  tex.getKeyboardPrint,
+  tex.getControlPrint,
+  tex.getModelPrint,
+  tex.getClock,
+  tex.getCalcFace,
+  tex.getCalcLegends,
+  tex.getEraser,
+  tex.getRuler,
+  () => tex.getPhoto("sunset"),
+  () => tex.getPhoto("render"),
+  tex.getCoffee,
+  tex.getCloth,
   tex.getPuff,
+  tex.getSkin,
+  tex.getFlannel,
+  getHand, // elin geometrisi de burada hazırlanır: ilk kareyi bekletmesin
   tex.getMugLabel,
   tex.getCassette,
   tex.getStrip,
@@ -191,22 +225,36 @@ const Shadowed: FC<{ children: ReactNode }> = ({ children }) => {
 
 // Ekranın yeşil ışığı: monitörün önündeki eşyaları ve masayı hafifçe boyar
 const ScreenGlow: FC = () => {
-  const light = useRef<THREE.RectAreaLight>(null);
+  const back = useRef<THREE.RectAreaLight>(null);
+  const front = useRef<THREE.RectAreaLight>(null);
   useFrame((state) => {
-    if (light.current)
-      // ekran kapalıyken ışığı da söner
-      light.current.intensity =
-        (0.8 + Math.sin(state.clock.elapsedTime * 47) * 0.04) * crt.boot;
+    // ekran kapalıyken ışığı da söner
+    const k = (1 + Math.sin(state.clock.elapsedTime * 47) * 0.05) * crt.boot;
+    if (back.current) back.current.intensity = 0.8 * k;
+    if (front.current) front.current.intensity = 1.3 * k;
   });
   return (
-    <rectAreaLight
-      ref={light}
-      position={[0, 0.371, -0.035]}
-      width={0.54}
-      height={0.41}
-      color="#4ade80"
-      intensity={0.8}
-    />
+    <>
+      {/* çerçeveye vuran ışık: alan ışığı -z yönüne bakar, yani monitörün kendisine */}
+      <rectAreaLight
+        ref={back}
+        position={[0, 0.371, -0.035]}
+        width={0.54}
+        height={0.41}
+        color="#4ade80"
+        intensity={0.8}
+      />
+      {/* masaya, klavyeye ve ele vuran ışık */}
+      <rectAreaLight
+        ref={front}
+        position={[0, 0.371, -0.06]}
+        rotation={[0, Math.PI, 0]}
+        width={0.54}
+        height={0.41}
+        color="#4ade80"
+        intensity={1.3}
+      />
+    </>
   );
 };
 
@@ -220,6 +268,7 @@ const ClearContactShadows: FC = () => {
   return null;
 };
 
+const KEYBOARD_COIL: [number, number] = [0.09, 0.62];
 const KEYBOARD_CABLE: [number, number, number][] = [
   [0, 0.01, 0.05],
   [0.03, 0.004, -0.05],
@@ -258,6 +307,7 @@ const Scene: FC<{
   // (piksel oranı 1, daha küçük temas gölgesi, daha az MSAA). Geri yükseltilmez; gidip gelmek her
   // seferinde efekt shader'larını yeniden derletip takılma yaratırdı.
   const [low, setLow] = useState(false);
+  const desk = useRef<THREE.Group>(null);
   const setDpr = useThree((s) => s.setDpr);
   const onDecline = useMemo(
     () => () => {
@@ -281,10 +331,14 @@ const Scene: FC<{
 
       <Wall />
       <Calendar />
+      <Photos />
       <Outlet position={[0.62, 0.23, WALL_Z + 0.005]} />
 
+      <DustMotes />
+
       <Shadowed>
-        <Desk />
+        <Desk ref={desk} />
+        <Clock position={[0.645, 0.475, WALL_Z]} />
         <Monitor links={links} text={text} position={[0, 0.336, -0.07]} />
         <Keyboard position={[0, 0.0185, 0.13]} />
         <MouseAndPad position={[0.27, 0, 0.11]} />
@@ -336,8 +390,45 @@ const Scene: FC<{
         <Pushable x={0.32} z={-0.005} rot={0.3} r={0.055} h={0.009} mass={0.5}>
           <Cassette />
         </Pushable>
+        <LavaLamp position={[0.72, 0, -0.36]} />
+        <Pushable x={-0.565} z={-0.13} rot={0.4} r={0.036} h={0.1} mass={1.4}>
+          <PenCup />
+        </Pushable>
+        <Pushable x={-0.525} z={0.03} rot={0.22} r={0.055} h={0.014} mass={0.9}>
+          <Calculator />
+        </Pushable>
+        <Pushable
+          x={-0.215}
+          z={0.155}
+          rot={-0.5}
+          r={0.018}
+          h={0.012}
+          mass={0.3}
+        >
+          <Eraser />
+        </Pushable>
+        <Pushable
+          x={-0.375}
+          z={-0.085}
+          rot={0.7}
+          r={0.014}
+          h={0.003}
+          mass={0.2}
+        >
+          <PaperClip />
+        </Pushable>
+        <Pushable
+          x={-0.415}
+          z={-0.12}
+          rot={-0.4}
+          r={0.014}
+          h={0.003}
+          mass={0.2}
+        >
+          <PaperClip color="#c8452f" />
+        </Pushable>
         <Strip position={[0.46, 0, -0.5]} rotY={-0.06} />
-        <Cable points={KEYBOARD_CABLE} />
+        <Cable points={KEYBOARD_CABLE} coil={KEYBOARD_COIL} />
         <Cable points={MOUSE_CABLE} />
         <Cable points={POWER_CABLE} radius={0.0026} />
         <Cable points={OUTLET_CABLE} radius={0.0026} />
@@ -355,6 +446,8 @@ const Scene: FC<{
         color="#000000"
       />
 
+      <DeskReflection desk={desk} on={!low} />
+
       <EffectComposer multisampling={low ? 2 : 4}>
         <Bloom
           mipmapBlur
@@ -364,7 +457,7 @@ const Scene: FC<{
           radius={0.6}
         />
         <Noise opacity={0.03} blendFunction={BlendFunction.SOFT_LIGHT} />
-        <Vignette offset={0.3} darkness={0.7} />
+        <Vignette offset={0.3} darkness={0.58} />
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
       </EffectComposer>
       <ClearContactShadows />
