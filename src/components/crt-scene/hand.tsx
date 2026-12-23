@@ -3,16 +3,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type FC } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import {
-  chain,
-  fingerGeometry,
-  KNUCKLES,
-  palmGeometry,
-  POINTING,
-  THUMB,
-} from "./hand-geometry";
+import { getHand } from "./hand-geometry";
 import { keyOfFace } from "./keycaps";
-import { getPuff } from "./textures";
+import { getFlannel, getPixels, getPuff, getSkin } from "./textures";
 import { shock, SHOCK_TIME, stepItems, tagOf, touch } from "./touch";
 import { playZap } from "./sfx";
 
@@ -26,66 +19,62 @@ const POINT_DIR = new THREE.Vector3(-0.62, -0.38, -0.68).normalize();
 const SCALE = 1.1;
 const UP = new THREE.Vector3(0, 1, 0);
 const AXIS_Z = new THREE.Vector3(0, 0, 1);
-const SKIN = new THREE.Color("#e8b394");
+const SKIN = new THREE.Color("#e6a989");
+const ROLL = 0.85; // bileğin dönüşü: el sırtı ve tırnaklar kameraya baksın
 const CHAR = new THREE.Color("#3a2a24");
 const noRay = (o: THREE.Object3D) =>
   o.traverse((c) => void (c.raycast = () => {}));
 const rnd = (a: number) => (Math.random() * 2 - 1) * a;
 
-/* ---------- El modeli: avuç + dört parmak + başparmak + tırnaklar ---------- */
-const HandModel: FC<{ skin: THREE.MeshStandardMaterial }> = ({ skin }) => {
-  const parts = useMemo(() => {
-    const fingers = POINTING.map((f) => {
-      const [kx, ky, kz] = KNUCKLES[f.knuckle];
-      const base = new THREE.Vector3(kx, ky, kz + 0.012);
-      return fingerGeometry(
-        chain(base, f.yaw, f.pitch, f.lens, f.bends),
-        f.radii,
-      );
-    });
-    const thumb = fingerGeometry(THUMB, THUMB.radii);
-    return { palm: palmGeometry(), fingers, thumb, tip: fingers[0].tip };
-  }, []);
-  const nailMat = useMemo(
-    () =>
-      new THREE.MeshPhysicalMaterial({
-        color: "#f3cdbd",
-        roughness: 0.22,
-        clearcoat: 1,
-        clearcoatRoughness: 0.12,
-      }),
-    [],
+// Dağılan kolun kopmak üzere olan pikselleri ekran fosforu gibi yeşil parlar
+const glowEdges = (shader: THREE.WebGLProgramParametersWithUniforms) => {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    "#include <emissivemap_fragment>",
+    `#include <emissivemap_fragment>
+    totalEmissiveRadiance += vec3(0.03, 0.55, 0.17)
+      * (1.0 - smoothstep(0.5, 0.56, diffuseColor.a))
+      * smoothstep(0.0, 0.12, 1.0 - vColor.a);`,
   );
-  useEffect(
-    () => () => {
-      parts.palm.dispose();
-      [...parts.fingers, parts.thumb].forEach((f) => f.geo.dispose());
-      nailMat.dispose();
-    },
-    [parts, nailMat],
-  );
+};
 
-  const all = [...parts.fingers, parts.thumb];
+/* ---------- El modeli: tek parça deri + tırnaklar + gömlek kolu ---------- */
+const HandModel: FC<{ skin: THREE.MeshStandardMaterial }> = ({ skin }) => {
+  const hand = useMemo(getHand, []);
+  const flannel = useMemo(getFlannel, []);
+  const pixels = useMemo(getPixels, []);
   return (
     // işaret parmağının ucu grubun orijini olsun
     <group scale={SCALE}>
-      <group position={parts.tip.clone().negate()}>
-        <mesh geometry={parts.palm} material={skin} />
-        {all.map((f, i) => (
-          <mesh key={i} geometry={f.geo} material={skin} />
-        ))}
+      <group position={hand.tip.clone().negate()}>
+        <mesh geometry={hand.skin} material={skin} />
         {/* tırnaklar yalnızca görünen parmaklarda: kıvrık parmakların tırnakları avuç içinde kalır */}
-        {[parts.fingers[0], parts.thumb].map((f, i) => (
-          <mesh
-            key={`n${i}`}
-            position={f.nail.pos}
-            quaternion={f.nail.quat}
-            scale={[f.nail.r * 0.8, f.nail.r * 0.2, f.nail.r * 1.2]}
-            material={nailMat}
-          >
-            <sphereGeometry args={[1, 20, 12]} />
+        {hand.nails.map((g, i) => (
+          <mesh key={i} geometry={g}>
+            <meshStandardMaterial
+              vertexColors
+              roughness={0.24}
+              side={THREE.DoubleSide}
+            />
           </mesh>
         ))}
+        {/* kol dirseğe doğru piksellere dağılır: el, ekrandaki imlecin ete kemiğe bürünmüş hali */}
+        <mesh geometry={hand.sleeve}>
+          <meshStandardMaterial
+            map={flannel}
+            bumpMap={flannel}
+            bumpScale={0.6}
+            alphaMap={pixels}
+            alphaTest={0.5}
+            vertexColors
+            side={THREE.DoubleSide}
+            roughness={0.95}
+            onBeforeCompile={glowEdges}
+          />
+        </mesh>
+        <mesh position={hand.button.pos} quaternion={hand.button.quat}>
+          <cylinderGeometry args={[0.004, 0.0044, 0.0016, 24]} />
+          <meshStandardMaterial color="#a89a7c" roughness={0.4} />
+        </mesh>
       </group>
     </group>
   );
@@ -279,7 +268,9 @@ export const TouchHand: FC = () => {
       new THREE.MeshStandardMaterial({
         color: SKIN,
         vertexColors: true,
-        roughness: 0.55,
+        bumpMap: getSkin(),
+        bumpScale: 0.5,
+        roughness: 0.52,
         emissive: new THREE.Color("#5a1a0c"),
         emissiveIntensity: 0.12,
       }),
@@ -418,7 +409,7 @@ export const TouchHand: FC = () => {
     s.m.lookAt(s.zero, s.d, UP);
     s.q
       .setFromRotationMatrix(s.m)
-      .multiply(s.qr.setFromAxisAngle(AXIS_Z, 0.22));
+      .multiply(s.qr.setFromAxisAngle(AXIS_Z, ROLL));
     g.position.copy(touch.tip);
     g.quaternion.copy(s.q);
 

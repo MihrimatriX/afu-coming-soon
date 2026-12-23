@@ -1,18 +1,19 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, type FC } from "react";
+import { useLayoutEffect, useMemo, useRef, type FC, type Ref } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { RoundedBox } from "@react-three/drei";
+import { reflectOnDesk } from "./desk-reflection";
 import { place, Scatter } from "./scatter";
-import { getCalendar, getClock, getWall, getWood } from "./textures";
+import { getCalendar, getClock, getPhoto, getWall, getWood } from "./textures";
 import { shock } from "./touch";
 
 // Masa yüzeyi y=0. Duvar z=-0.70'te. Kamera +z tarafında.
 export const WALL_Z = -0.7;
 
 /* ---------- Masa: tahta üst, ön kenar, çekmece ---------- */
-export const Desk: FC = () => {
+export const Desk: FC<{ ref?: Ref<THREE.Group> }> = ({ ref }) => {
   const { map, bump, edge } = useMemo(getWood, []);
   const top = {
     map,
@@ -23,11 +24,12 @@ export const Desk: FC = () => {
     roughness: 0.72,
     clearcoat: 0.75,
     clearcoatRoughness: 0.2,
+    onBeforeCompile: reflectOnDesk,
   };
   const dark = { map: edge, color: "#7a5a44", roughness: 0.5, clearcoat: 0.4 };
 
   return (
-    <group>
+    <group ref={ref}>
       {/* üst tabla: 4 tahta; kalın ön kenar */}
       <mesh position={[0, -0.025, -0.175]}>
         <boxGeometry args={[3.4, 0.05, 1.05]} />
@@ -265,6 +267,44 @@ export const Calendar: FC = () => {
       </mesh>
     </group>
   );
+};
+
+/* ---------- Duvara bantlanmış iki şipşak fotoğraf ---------- */
+const PHOTOS = [
+  { kind: "sunset", x: 0.845, y: 0.462, rot: 0.08, z: 0.001 },
+  { kind: "render", x: 0.912, y: 0.402, rot: -0.11, z: 0.0026 },
+] as const;
+
+export const Photos: FC = () => {
+  // kâğıt düz durmaz: ortası duvara yakın, alt ve üst uçları hafif açık
+  const geo = useMemo(() => {
+    const g = new THREE.PlaneGeometry(0.084, 0.1, 1, 12);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++)
+      p.setZ(i, (p.getY(i) / 0.05) ** 2 * (p.getY(i) < 0 ? 0.005 : 0.0008));
+    g.computeVertexNormals();
+    return g;
+  }, []);
+  return PHOTOS.map((f) => (
+    <group
+      key={f.kind}
+      position={[f.x, f.y, WALL_Z + f.z]}
+      rotation={[0, 0, f.rot]}
+    >
+      <mesh geometry={geo} castShadow receiveShadow>
+        <meshStandardMaterial map={getPhoto(f.kind)} roughness={0.45} />
+      </mesh>
+      <mesh position={[0, 0.05, 0.0014]} rotation={[0, 0, 0.06]}>
+        <planeGeometry args={[0.034, 0.014]} />
+        <meshStandardMaterial
+          color="#d8c98f"
+          transparent
+          opacity={0.75}
+          roughness={0.5}
+        />
+      </mesh>
+    </group>
+  ));
 };
 
 /* ---------- Duvar saati: gerçek saati gösterir ---------- */

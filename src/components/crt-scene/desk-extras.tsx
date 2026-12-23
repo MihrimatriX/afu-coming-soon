@@ -13,6 +13,7 @@ import {
   getCalcLegends,
   getEraser,
   getPuff,
+  getRuler,
 } from "./textures";
 
 /* ---------- Hesap makinesi: güneş pilli, LCD'li ---------- */
@@ -91,6 +92,115 @@ export const Eraser: FC = () => {
         <boxGeometry args={[0.027, 0.0116, 0.0198]} />
         <meshStandardMaterial map={sleeve} roughness={0.75} />
       </mesh>
+    </>
+  );
+};
+
+/* ---------- Kalemlik: kurşun kalemler, tükenmez, cetvel, makas ---------- */
+// Eğik duran çubuk: dibi (x, z), yönü (yana, öne) eğim
+const lean = (x: number, z: number, side: number, front: number) =>
+  ({
+    position: [x, 0.006, z],
+    rotation: [front, 0, side],
+  }) as const;
+
+const Stick: FC<{ r: number; len: number; color: string; end: string }> = ({
+  r,
+  len,
+  color,
+  end,
+}) => (
+  <>
+    <mesh position={[0, len / 2, 0]}>
+      <cylinderGeometry args={[r, r, len, 6]} />
+      <meshPhysicalMaterial color={color} roughness={0.3} clearcoat={0.8} />
+    </mesh>
+    <mesh position={[0, len + 0.005, 0]}>
+      <cylinderGeometry args={[r * 1.05, r * 1.05, 0.01, 16]} />
+      <meshStandardMaterial color="#c9cbd0" metalness={0.5} roughness={0.3} />
+    </mesh>
+    <mesh position={[0, len + 0.0135, 0]}>
+      <cylinderGeometry args={[r, r, 0.008, 16]} />
+      <meshStandardMaterial color={end} roughness={0.8} />
+    </mesh>
+  </>
+);
+
+export const PenCup: FC = () => {
+  const ruler = useMemo(getRuler, []);
+  const cup = useMemo(
+    () =>
+      new THREE.LatheGeometry(
+        [
+          [0, 0],
+          [0.031, 0],
+          [0.0325, 0.002],
+          [0.034, 0.09],
+          [0.0348, 0.092],
+          [0.0342, 0.094],
+          [0.0325, 0.093],
+          [0.0312, 0.006],
+          [0, 0.005],
+        ].map(([r, y]) => new THREE.Vector2(r, y)),
+        64,
+      ),
+    [],
+  );
+  return (
+    <>
+      <mesh geometry={cup}>
+        <meshPhysicalMaterial
+          color="#2d5a55"
+          roughness={0.35}
+          clearcoat={0.5}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+      {/* gövdedeki krem şerit */}
+      <mesh position={[0, 0.066, 0]}>
+        <cylinderGeometry args={[0.0338, 0.0335, 0.012, 64, 1, true]} />
+        <meshStandardMaterial color="#e6dfca" roughness={0.5} />
+      </mesh>
+      <group {...lean(0.012, 0.004, -0.16, 0.06)}>
+        <Stick r={0.0036} len={0.128} color="#e5b62a" end="#d8737f" />
+      </group>
+      <group {...lean(-0.004, 0.014, 0.1, 0.1)}>
+        <Stick r={0.0036} len={0.112} color="#c0392b" end="#e8e2d2" />
+      </group>
+      <group {...lean(0.004, -0.012, -0.05, -0.12)}>
+        <Stick r={0.0042} len={0.12} color="#1f4f9a" end="#1f4f9a" />
+      </group>
+      <group {...lean(-0.012, -0.004, 0.17, -0.05)}>
+        <mesh position={[0, 0.078, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <boxGeometry args={[0.156, 0.022, 0.0018]} />
+          <meshStandardMaterial map={ruler} roughness={0.6} />
+        </mesh>
+      </group>
+      {/* makas: iki halka sap ve ağız */}
+      <group {...lean(0.013, -0.01, -0.24, -0.04)}>
+        <mesh position={[0, 0.055, 0]}>
+          <boxGeometry args={[0.009, 0.11, 0.0022]} />
+          <meshStandardMaterial
+            color="#b9bcc1"
+            metalness={0.8}
+            roughness={0.3}
+          />
+        </mesh>
+        {[-1, 1].map((s) => (
+          <mesh
+            key={s}
+            position={[s * 0.0105, 0.122, s * 0.001]}
+            scale={[0.85, 1.25, 1]}
+          >
+            <torusGeometry args={[0.0098, 0.0026, 10, 28]} />
+            <meshPhysicalMaterial
+              color="#c8452f"
+              roughness={0.4}
+              clearcoat={0.4}
+            />
+          </mesh>
+        ))}
+      </group>
     </>
   );
 };

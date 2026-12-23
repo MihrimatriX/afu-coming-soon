@@ -960,6 +960,105 @@ export const eraserSleeve = () => {
   return toTex(c);
 };
 
+/* ---------- Ahşap cetvel: 15 cm ---------- */
+export const rulerFace = () => {
+  const [c, x] = make(1200, 176);
+  x.fillStyle = "#c99a55";
+  x.fillRect(0, 0, 1200, 176);
+  const r = rand(53);
+  for (let i = 0; i < 70; i++) {
+    x.fillStyle = `rgba(110,66,24,${0.06 + r() * 0.16})`;
+    x.fillRect(0, r() * 176, 1200, 1 + r() * 3);
+  }
+  x.fillStyle = "#2a1c0c";
+  x.textAlign = "center";
+  x.font = "700 34px Arial, sans-serif";
+  for (let mm = 0; mm <= 150; mm++) {
+    const px = 30 + mm * 7.6;
+    x.fillRect(px - 1, 0, 2, mm % 10 ? (mm % 5 ? 26 : 38) : 54);
+    if (mm % 10 === 0) x.fillText(String(mm / 10), px, 92);
+  }
+  return toTex(c);
+};
+
+/* ---------- Duvardaki şipşak fotoğraflar ---------- */
+export const photoTexture = (kind: "sunset" | "render") => {
+  const W = 420;
+  const H = 500;
+  const [c, x] = make(W, H);
+  x.fillStyle = "#ece6d6";
+  x.fillRect(0, 0, W, H);
+  x.save();
+  x.beginPath();
+  x.rect(28, 30, 364, 364);
+  x.clip();
+  x.translate(28, 30);
+  if (kind === "sunset") {
+    const g = x.createLinearGradient(0, 0, 0, 230);
+    g.addColorStop(0, "#3b2a5c");
+    g.addColorStop(0.55, "#c4506a");
+    g.addColorStop(1, "#f6a94e");
+    x.fillStyle = g;
+    x.fillRect(0, 0, 364, 232);
+    x.fillStyle = "#ffe2a0";
+    x.beginPath();
+    x.arc(206, 206, 44, 0, Math.PI * 2);
+    x.fill();
+    // karşı kıyı
+    x.fillStyle = "#4a2744";
+    x.beginPath();
+    x.moveTo(0, 214);
+    for (let i = 0; i <= 26; i++)
+      x.lineTo(
+        i * 14,
+        212 - Math.abs(Math.sin(i * 0.9) * 13 + Math.sin(i * 2.3) * 7),
+      );
+    x.lineTo(364, 236);
+    x.lineTo(0, 236);
+    x.fill();
+    const s = x.createLinearGradient(0, 230, 0, 364);
+    s.addColorStop(0, "#b4586a");
+    s.addColorStop(1, "#231a3c");
+    x.fillStyle = s;
+    x.fillRect(0, 230, 364, 134);
+    const r = rand(61);
+    for (let i = 0; i < 60; i++) {
+      const y = 234 + r() * 122;
+      x.fillStyle = `rgba(255,214,150,${0.15 + r() * 0.5})`;
+      x.fillRect(
+        206 + (r() - 0.5) * (30 + (y - 234) * 0.9),
+        y,
+        8 + r() * 26,
+        2,
+      );
+    }
+  } else {
+    // tel kafes simit: her bilgisayar grafikçisinin ilk işi
+    x.fillStyle = "#04120a";
+    x.fillRect(0, 0, 364, 364);
+    x.strokeStyle = "rgba(94,240,150,.75)";
+    x.lineWidth = 1.6;
+    const at = (u: number, v: number): [number, number] => {
+      const R = 104 + 46 * Math.cos(v);
+      const [px, py, pz] = [R * Math.cos(u), 46 * Math.sin(v), R * Math.sin(u)];
+      return [182 + px, 178 + py * Math.cos(0.75) + pz * Math.sin(0.75) * 0.95];
+    };
+    const loop = (n: number, f: (t: number) => [number, number]) => {
+      x.beginPath();
+      for (let i = 0; i <= n; i++) x.lineTo(...f((i / n) * Math.PI * 2));
+      x.stroke();
+    };
+    for (let i = 0; i < 28; i++) loop(18, (t) => at((i / 28) * Math.PI * 2, t));
+    for (let i = 0; i < 12; i++) loop(56, (t) => at(t, (i / 12) * Math.PI * 2));
+  }
+  x.restore();
+  x.fillStyle = "#26386b";
+  x.textAlign = "center";
+  x.font = `700 38px ${HAND}`;
+  x.fillText(kind === "sunset" ? "yaz '86" : "ilk render!", W / 2, 452);
+  return toTex(c);
+};
+
 /* ---------- Kahve yüzeyi: kenarda köpük halkası ve kabarcıklar ---------- */
 export const coffeeTop = () => {
   const S = 256;
@@ -1000,6 +1099,102 @@ export const puffTexture = () => {
   x.fillStyle = g;
   x.fillRect(0, 0, 128, 128);
   return toTex(c);
+};
+
+/* ---------- El: gözenekli deri kabartması ve oduncu gömleği kumaşı (ikisi de döşenir) ---------- */
+export const skinTexture = () => {
+  const S = 256;
+  const [c, x] = make(S, S);
+  x.fillStyle = "#b4b4b4";
+  x.fillRect(0, 0, S, S);
+  // ince deri çizgileri: birbirini kesen kısa yaylar. Kenardan taşan karşı kenarda sürer
+  const wrap = (draw: () => void) => {
+    for (const dx of [-S, 0, S])
+      for (const dy of [-S, 0, S]) {
+        x.save();
+        x.translate(dx, dy);
+        draw();
+        x.restore();
+      }
+  };
+  for (let i = 0; i < 420; i++) {
+    const px = Math.random() * S;
+    const py = Math.random() * S;
+    const a = (i % 3) * 1.05 + Math.random() * 0.5;
+    const len = 9 + Math.random() * 16;
+    const bend = Math.random() * 6 - 3;
+    x.strokeStyle = `rgba(40,40,40,${0.16 + Math.random() * 0.22})`;
+    x.lineWidth = 0.9 + Math.random() * 0.8;
+    wrap(() => {
+      x.beginPath();
+      x.moveTo(px, py);
+      x.quadraticCurveTo(
+        px + Math.cos(a) * len * 0.5 - Math.sin(a) * bend,
+        py + Math.sin(a) * len * 0.5 + Math.cos(a) * bend,
+        px + Math.cos(a) * len,
+        py + Math.sin(a) * len,
+      );
+      x.stroke();
+    });
+  }
+  for (let i = 0; i < 260; i++) {
+    const px = Math.random() * S;
+    const py = Math.random() * S;
+    x.fillStyle = `rgba(20,20,20,${0.2 + Math.random() * 0.25})`;
+    wrap(() => x.fillRect(px, py, 1.6, 1.6));
+  }
+  const t = toTex(c);
+  t.colorSpace = THREE.NoColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+};
+
+export const flannelTexture = () => {
+  const S = 512;
+  const [c, x] = make(S, S);
+  x.fillStyle = "#7d1f1c";
+  x.fillRect(0, 0, S, S);
+  // ekose: aynı şeritler iki yönde, yarı saydam üst üste biner
+  const bands: [number, number, string][] = [
+    [40, 150, "rgba(16,18,24,.62)"],
+    [262, 26, "rgba(16,18,24,.55)"],
+    [330, 10, "rgba(226,196,140,.5)"],
+    [400, 60, "rgba(16,18,24,.4)"],
+    [112, 7, "rgba(226,196,140,.42)"],
+  ];
+  for (const [at, w, color] of bands) {
+    x.fillStyle = color;
+    x.fillRect(at, 0, w, S);
+    x.fillRect(0, at, S, w);
+  }
+  // çapraz dimi dokuması ve tüylenme
+  const img = x.getImageData(0, 0, S, S);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const px = (i / 4) % S;
+    const py = Math.floor(i / 4 / S);
+    const twill = (px + py) % 8 < 4 ? 1.08 : 0.86;
+    const k = twill * (0.9 + Math.random() * 0.22);
+    img.data[i] *= k;
+    img.data[i + 1] *= k;
+    img.data[i + 2] *= k;
+  }
+  x.putImageData(img, 0, 0);
+  const t = toTex(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+};
+
+// Kolun dağıldığı pikseller: yeşil kanalda 0,5–1 arası rastgele eşik (kumaşta ~3 mm'lik kareler)
+export const pixelNoise = () => {
+  const S = 72;
+  const data = new Uint8Array(S * S * 4);
+  for (let i = 0; i < data.length; i += 4)
+    data[i + 1] = 129 + Math.random() * 126;
+  const t = new THREE.DataTexture(data, S, S);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.setScalar(1 / 3);
+  t.needsUpdate = true;
+  return t;
 };
 
 /* ---------- Kupa yazısı ---------- */
@@ -1067,8 +1262,14 @@ export const getCalcFace = () => once("calcFace", calcFace);
 export const getCalcLegends = () => once("calcLegends", calcLegends);
 export const getEraser = () => once("eraser", eraserSleeve);
 export const getCoffee = () => once("coffee", coffeeTop);
+export const getRuler = () => once("ruler", rulerFace);
+export const getPhoto = (k: "sunset" | "render") =>
+  once(`photo:${k}`, () => photoTexture(k));
 export const getCloth = () => once("cloth", clothBump);
 export const getPuff = () => once("puff", puffTexture);
+export const getSkin = () => once("skin", skinTexture);
+export const getFlannel = () => once("flannel", flannelTexture);
+export const getPixels = () => once("pixels", pixelNoise);
 export const getMugLabel = () => once("mugLabel", mugLabel);
 export const getCassette = () => once("cassette", cassetteFace);
 export const getStrip = () => once("strip", stripTop);
